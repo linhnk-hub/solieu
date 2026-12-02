@@ -10,12 +10,10 @@ import {
   TomTatRow,
 } from './utils/sldhParserAndAggregator';
 import {
-  checkSessionStillUnlocked,
   hasActiveAuthRequirement,
   loadLocalSecurityConfig,
   LocalSecurityConfig,
   lockSessionNow,
-  markSessionUnlocked,
 } from './utils/securityCrypto';
 import {
   DriveSyncConfig,
@@ -39,9 +37,10 @@ export default function App() {
   const [securityConfig] = useState<LocalSecurityConfig>(() =>
     loadLocalSecurityConfig()
   );
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(() =>
-    checkSessionStillUnlocked(loadLocalSecurityConfig())
-  );
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
+    lockSessionNow();
+    return false;
+  });
   const lastActivityRef = useRef<number>(Date.now());
 
   const [snapshots, setSnapshots] = useState<DailySldhSnapshot[]>(() => {
@@ -81,7 +80,6 @@ export default function App() {
     }
 
     lastActivityRef.current = Date.now();
-    let lastSavedTouch = Date.now();
 
     const triggerLock = () => {
       lockSessionNow();
@@ -89,12 +87,7 @@ export default function App() {
     };
 
     const recordActivity = () => {
-      const now = Date.now();
-      lastActivityRef.current = now;
-      if (now - lastSavedTouch > 5000) {
-        lastSavedTouch = now;
-        markSessionUnlocked();
-      }
+      lastActivityRef.current = Date.now();
     };
 
     const handleVisibilityChange = () => {
@@ -135,7 +128,6 @@ export default function App() {
 
   const handleUnlockSuccess = () => {
     lastActivityRef.current = Date.now();
-    markSessionUnlocked();
     setIsUnlocked(true);
   };
 

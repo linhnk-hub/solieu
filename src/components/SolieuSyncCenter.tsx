@@ -86,7 +86,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
       const newSnap = parseDailySldhExcelBuffer(buffer, file.name);
       onUploadSnapshotSuccess(newSnap);
       setSyncMessage(
-        `Đã trích xuất thành công cột Code, Chỉ Tiêu, Số liệu thực hiện và Ngày số liệu (${newSnap.reportDate}) từ tệp "${file.name}" (${newSnap.detailRows.length} dòng) và tổng hợp vào Sheet tomtat & Sheet chi tiết.`
+        `Đã trích xuất thành công Chỉ Tiêu, Số liệu thực hiện và Ngày số liệu (${newSnap.reportDate}) từ tệp "${file.name}" (${newSnap.detailRows.length} dòng) và tổng hợp vào TỔNG QUAN & CHI TIẾT.`
       );
     } catch (err: unknown) {
       const msg =
@@ -229,9 +229,9 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
               </h3>
               <p className="text-xs text-neutral-600 leading-relaxed">
                 Khi bạn chọn tệp Excel hàng ngày (ví dụ <span className="font-mono">sldh301126.xlsx</span>),
-                hệ thống tự động bỏ qua cột dư thừa, chỉ trích xuất cột{' '}
-                <strong>Code</strong>, <strong>Chỉ Tiêu</strong>, <strong>Số liệu thực hiện</strong> và{' '}
-                <strong>Ngày số liệu trong tiêu đề</strong> để tổng hợp vào 2 sheet báo cáo.
+                hệ thống tự động bỏ qua cột dư thừa, chỉ trích xuất{' '}
+                <strong>Chỉ Tiêu</strong>, <strong>Số liệu thực hiện</strong> và{' '}
+                <strong>Ngày số liệu trong tiêu đề</strong> để tổng hợp vào 2 bảng báo cáo.
               </p>
             </div>
 
@@ -403,8 +403,8 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
               <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-semibold text-neutral-600">
                 <th className="py-3 px-4">Tên tệp Excel (SOLIEU)</th>
                 <th className="py-3 px-4">Tiêu đề &amp; Ngày số liệu</th>
-                <th className="py-3 px-4 text-right">Nguồn vốn (10100)</th>
-                <th className="py-3 px-4 text-right">Dư nợ (20000)</th>
+                <th className="py-3 px-4 text-right">Nguồn vốn</th>
+                <th className="py-3 px-4 text-right">Dư nợ</th>
                 <th className="py-3 px-4 text-right">Số dòng chi tiết</th>
                 <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>

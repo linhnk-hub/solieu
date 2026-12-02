@@ -54,7 +54,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
 
   useEffect(() => {
     if (highlightedCode) {
-      setSearchQuery(highlightedCode);
+      setSearchQuery('');
       setSectionFilter('ALL');
       setHideZeroRows(false);
     }
@@ -73,14 +73,19 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
   const sectionTabs: { key: DetailSectionFilter; label: string }[] = [
     { key: 'ALL', label: `Tất cả (${snapshot.detailRows.length} dòng)` },
     { key: 'CANH_BAO', label: 'Cảnh báo & Quy mô' },
-    { key: 'NGUON_VON', label: 'A. Nguồn vốn (10100-19105)' },
-    { key: 'DU_NO', label: 'B. Dư nợ (20000-3533515)' },
+    { key: 'NGUON_VON', label: 'A. Nguồn vốn' },
+    { key: 'DU_NO', label: 'B. Dư nợ' },
     { key: 'NO_XAU_XLRR', label: 'C-H. Nợ xấu & XLRR' },
     { key: 'DICH_VU_TAI_CHINH', label: 'I-J. Dịch vụ & Tài chính' },
     { key: 'KH_TONQUY_NS', label: 'K-N. Khách hàng, Quỹ & LĐ' },
   ];
 
   const filteredRows = snapshot.detailRows.filter((row) => {
+    if (highlightedCode) {
+      const cleanTarget = highlightedCode.replace(/^0+/, '') || highlightedCode;
+      const cleanRow = row.code.replace(/^0+/, '') || row.code;
+      return row.code === highlightedCode || cleanRow === cleanTarget;
+    }
     if (sectionFilter !== 'ALL' && classifyRowSection(row) !== sectionFilter) {
       return false;
     }
@@ -90,7 +95,6 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
     return (
-      row.code.toLowerCase().includes(q) ||
       row.tt.toLowerCase().includes(q) ||
       row.chiTieu.toLowerCase().includes(q)
     );
@@ -132,7 +136,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-              <span className="font-semibold text-[#A61C3C]">Sheet 02: chi tiết</span>
+              <span className="font-semibold text-[#A61C3C]">CHI TIẾT</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono font-semibold text-neutral-800">
                 {snapshot.titleLine}
@@ -141,12 +145,12 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
               <span className="font-mono">{snapshot.fxLine}</span>
             </div>
             <h2 className="text-xl font-bold text-neutral-900">
-              Bảng số liệu điều hành chi tiết — cột <span className="text-[#A61C3C]">Code, Chỉ tiêu, Số liệu thực hiện</span> &amp; ngày số liệu ({snapshot.reportDate})
+              Bảng số liệu điều hành chi tiết — <span className="text-[#A61C3C]">Chỉ tiêu, Số liệu thực hiện</span> &amp; ngày số liệu ({snapshot.reportDate})
             </h2>
             <p className="text-xs text-neutral-500">
               Trích xuất trực tiếp từ tệp Excel hàng ngày{' '}
               <span className="font-mono text-neutral-800">{snapshot.fileName}</span>. Khi chỉnh sửa
-              số liệu thực hiện tại đây, bảng Tóm tắt (<span className="font-mono">Sheet tomtat</span>) sẽ tự động cập nhật theo.
+              số liệu thực hiện tại đây, bảng TỔNG QUAN sẽ tự động cập nhật theo.
             </p>
           </div>
 
@@ -212,10 +216,10 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                   setSearchQuery(e.target.value);
                   if (highlightedCode) onClearHighlight();
                 }}
-                placeholder="Tìm theo Code (vd: 10100, 20000) hoặc Chỉ tiêu..."
+                placeholder="Tìm theo tên chỉ tiêu..."
                 className="pl-8 pr-7 py-1.5 text-xs bg-[#F8F9FA] border border-neutral-200 rounded-lg focus:outline-none focus:border-[#A61C3C] w-72"
               />
-              {searchQuery && (
+              {(searchQuery || highlightedCode) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -229,6 +233,17 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
               )}
             </div>
 
+            {highlightedCode && (
+              <button
+                type="button"
+                onClick={onClearHighlight}
+                className="px-2.5 py-1.5 text-xs font-medium text-[#A61C3C] bg-[#A61C3C]/10 hover:bg-[#A61C3C]/15 rounded-lg flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Hiện tất cả dòng</span>
+              </button>
+            )}
+
             <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg">
               <button
                 type="button"
@@ -239,7 +254,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                     : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
-                Chuẩn 4 cột (Code · Chỉ tiêu · Thực hiện · Ngày)
+                Chuẩn 3 cột (Chỉ tiêu · Thực hiện · Ngày)
               </button>
               <button
                 type="button"
@@ -266,7 +281,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
             <strong className="text-[#A61C3C]">{PERIOD_MODE_LABELS[periodMode]}</strong>
           </div>
           <div className="font-mono text-neutral-500">
-            Tiêu đề gốc: {snapshot.titleLine} · Cột trích xuất: Code, Chỉ Tiêu, Số liệu thực hiện
+            Tiêu đề gốc: {snapshot.titleLine}
           </div>
         </div>
 
@@ -294,7 +309,6 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 z-10">
                 <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-bold text-neutral-700 shadow-2xs">
-                  <th className="py-3 px-4 border-r border-neutral-200 w-28">Code</th>
                   <th className="py-3 px-3 border-r border-neutral-200 w-20 text-center">TT</th>
                   <th className="py-3 px-4 border-r border-neutral-200 min-w-[290px]">
                     Chỉ Tiêu
@@ -367,12 +381,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                             : ''
                       }`}
                     >
-                      {/* Col 1: Code */}
-                      <td className="py-2 px-4 border-r border-neutral-200 font-mono text-neutral-700 tabular-nums">
-                        {row.code}
-                      </td>
-
-                      {/* Col 2: TT */}
+                      {/* Col 1: TT */}
                       <td className="py-2 px-3 border-r border-neutral-200 font-mono text-center text-[#A61C3C]">
                         {row.tt}
                       </td>

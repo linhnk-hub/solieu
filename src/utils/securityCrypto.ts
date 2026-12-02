@@ -378,19 +378,7 @@ export const hasActiveAuthRequirement = (_cfg: LocalSecurityConfig): boolean => 
 
 export const checkSessionStillUnlocked = (cfg: LocalSecurityConfig): boolean => {
   if (!hasActiveAuthRequirement(cfg)) return true;
-  try {
-    const raw = sessionStorage.getItem(SESSION_UNLOCK_STORAGE_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw) as { unlockedAt: number };
-    if (cfg.autoLockMinutes === 0) {
-      // Lock on reload if session marker wasn't set during this page runtime
-      return false;
-    }
-    const elapsedMs = Date.now() - parsed.unlockedAt;
-    return elapsedMs < 60 * 1000;
-  } catch {
-    return false;
-  }
+  return false;
 };
 
 export const markSessionUnlocked = (): void => {

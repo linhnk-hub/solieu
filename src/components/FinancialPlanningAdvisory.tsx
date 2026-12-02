@@ -31,7 +31,7 @@ export interface KhanhSonDirective {
 export const INITIAL_KHANHSON_DIRECTIVES: KhanhSonDirective[] = [
   {
     id: 'ks-dir-1',
-    code: 'ĐH-01/KS',
+    code: 'ĐH-01',
     codeRef: '10100 & 93102',
     pillar: 'Nguồn vốn & Hạn mức ĐCVNB',
     title: 'Khôi phục nguồn vốn huy động & xử lý thiếu hụt hạn mức ĐCV nội bộ VNĐ (-28.324 trđ)',
@@ -53,7 +53,7 @@ export const INITIAL_KHANHSON_DIRECTIVES: KhanhSonDirective[] = [
     pillar: 'Dư nợ tín dụng & Cơ cấu BĐS',
     title: 'Giải ngân hoàn thành 100% kế hoạch dư nợ năm (còn 3.179 trđ) & rà soát chỉ tiêu dư nợ BĐS KHCN',
     currentDiagnosis:
-      'Tổng dư nợ đạt 198.821 trđ (vượt KH tháng +3.821 trđ, đạt 125,58% KHTT tháng), chỉ còn thiếu 3.179 trđ so với KH Quý & Năm (202.000 trđ). Tuy nhiên dòng Cảnh báo 000006 ghi nhận Dư nợ BĐS KHCN (6.524 trđ) vượt KH quý (3.000 trđ) là +3.524 trđ.',
+      'Tổng dư nợ đạt 198.821 trđ (vượt KH tháng +3.821 trđ, đạt 125,58% KHTT tháng), chỉ còn thiếu 3.179 trđ so với KH Quý & Năm (202.000 trđ). Tuy nhiên mục cảnh báo ghi nhận Dư nợ BĐS KHCN (6.524 trđ) vượt KH quý (3.000 trđ) là +3.524 trđ.',
     quantitativeTarget:
       'Giải ngân ròng +3.200 đến +3.500 trđ vào lĩnh vực Nông nghiệp nông thôn (hiện chiếm 96,56%); không phát sinh tăng thêm dư nợ phân nhóm BĐS KHCN.',
     actionPlan:
@@ -131,7 +131,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
   const [showAdd, setShowAdd] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newPillar, setNewPillar] = useState('Nguồn vốn & Hạn mức ĐCVNB');
-  const [newCodeRef, setNewCodeRef] = useState('10100');
+  const [newCodeRef, setNewCodeRef] = useState('Nguồn vốn');
   const [newDiagnosis, setNewDiagnosis] = useState('');
   const [newTarget, setNewTarget] = useState('');
   const [newAction, setNewAction] = useState('');
