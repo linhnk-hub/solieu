@@ -862,7 +862,7 @@ export const parseDailySldhExcelBuffer = (
     titleLine,
     fxLine,
     syncedAt: `${now.toLocaleDateString('vi-VN')} ${now.toTimeString().slice(0, 8)}`,
-    sourcePath: `agribank4711@gmail.com / SOLIEU / ${fileName}`,
+    sourcePath: `SOLIEU / ${fileName}`,
     detailRows: effectiveDetailRows,
     tomTatRows,
   };
@@ -877,7 +877,7 @@ export const getInitialSnapshots = (): DailySldhSnapshot[] => {
     titleLine: bundle.titleLine,
     fxLine: bundle.fxLine,
     syncedAt: `${bundle.reportDate} 07:30:00`,
-    sourcePath: `agribank4711@gmail.com / My Drive / SOLIEU / ${bundle.fileName}`,
+    sourcePath: `SOLIEU / ${bundle.fileName}`,
     detailRows: bundle.detailRows,
     tomTatRows: buildTomTatFromDetailRows(bundle.detailRows),
   }));
@@ -959,7 +959,7 @@ export const exportTwoSheetSldhWorkbook = (
 
     tomtatAoA.push([]);
     tomtatAoA.push([
-      'TỔNG HỢP CHUỖI SỐ LIỆU ĐỊNH KỲ THÁNG 7 · 8 · 9 · 10 · 11/2026 (CHI NHÁNH KHÁNH SƠN)',
+      'TỔNG HỢP CHUỖI SỐ LIỆU ĐỊNH KỲ THÁNG 7 · 8 · 9 · 10 · 11/2026',
     ]);
     tomtatAoA.push([
       'Code',
@@ -1020,8 +1020,8 @@ export const exportTwoSheetSldhWorkbook = (
   // =========================================================================
   const chiTietAoA: (string | number)[][] = [
     [snapshot.titleLine, '', '', `Kỳ báo cáo: ${PERIOD_MODE_LABELS[periodMode]}`, ''],
-    ['Đơn vị: Agribank Chi nhánh Khánh Sơn (Mã CN: 4711)', '', '', snapshot.fxLine, ''],
-    ['Code', 'TT', 'Chỉ Tiêu', 'Khánh Sơn', 'Ngày số liệu'],
+    ['Báo cáo Số liệu Điều hành Tổng hợp', '', '', snapshot.fxLine, ''],
+    ['Code', 'TT', 'Chỉ Tiêu', 'Số liệu thực hiện', 'Ngày số liệu'],
   ];
 
   snapshot.detailRows.forEach((row) => {

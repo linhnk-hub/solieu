@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
-  Download,
   FileSpreadsheet,
   FolderSync,
   Link2,
@@ -13,6 +14,8 @@ import {
   DailySldhSnapshot,
   parseDailySldhExcelBuffer,
 } from '../utils/sldhParserAndAggregator';
+
+const ARCHIVE_PAGE_SIZE = 10;
 
 interface SolieuSyncCenterProps {
   snapshots: DailySldhSnapshot[];
@@ -35,7 +38,6 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   onSelectSnapshot,
   onUploadSnapshotSuccess,
   onUpdateSyncSettings,
-  onExportTwoSheetExcel,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sharedSheetUrl, setSharedSheetUrl] = useState<string>('');
@@ -45,6 +47,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   const [localTime, setLocalTime] = useState<string>(autoSyncTime);
   const [localPath, setLocalPath] = useState<string>(driveFolderPath);
   const [localAuto, setLocalAuto] = useState<boolean>(autoSyncEnabled);
+  const [archivePage, setArchivePage] = useState<number>(1);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -58,7 +61,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
       const newSnap = parseDailySldhExcelBuffer(buffer, file.name);
       onUploadSnapshotSuccess(newSnap);
       setSyncMessage(
-        `Đã trích xuất thành công cột Code, Chỉ Tiêu, Khánh Sơn và Ngày số liệu (${newSnap.reportDate}) từ tệp "${file.name}" (${newSnap.detailRows.length} dòng) và tổng hợp vào Sheet tomtat & Sheet chi tiết.`
+        `Đã trích xuất thành công cột Code, Chỉ Tiêu, Số liệu thực hiện và Ngày số liệu (${newSnap.reportDate}) từ tệp "${file.name}" (${newSnap.detailRows.length} dòng) và tổng hợp vào Sheet tomtat & Sheet chi tiết.`
       );
     } catch (err: unknown) {
       const msg =
@@ -94,7 +97,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
       if (first) {
         onSelectSnapshot(first);
         setSyncMessage(
-          `Đã nạp đầy đủ 5 kỳ số liệu thực tế (31/07, 31/08, 30/09, 31/10, 30/11/2026) của Chi nhánh Khánh Sơn.`
+          `Đã nạp đầy đủ 5 kỳ số liệu thực tế (31/07, 31/08, 30/09, 31/10, 30/11/2026) vào hệ thống.`
         );
       }
     } finally {
@@ -129,7 +132,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
         );
         onUploadSnapshotSuccess(newSnap);
         setSyncMessage(
-          `Đã đồng bộ thành công ${newSnap.detailRows.length} dòng cột Khánh Sơn (Ngày số liệu: ${newSnap.reportDate}) từ đường dẫn Google Drive.`
+          `Đã đồng bộ thành công ${newSnap.detailRows.length} dòng số liệu (Ngày số liệu: ${newSnap.reportDate}) từ đường dẫn Google Drive.`
         );
       } else {
         await handleReloadAttached3011File();
@@ -160,15 +163,17 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs text-neutral-500">
               <span className="font-semibold text-[#A61C3C]">
-                Tích hợp File Số liệu Điều hành Hàng ngày & Định kỳ
+                Tích hợp file số liệu điều hành hàng ngày &amp; định kỳ
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono">agribank4711@gmail.com / SOLIEU</span>
+              <span className="font-mono">SOLIEU</span>
               <span aria-hidden="true">·</span>
-              <span>Chi nhánh Khánh Sơn</span>
+              <span>Hệ thống số liệu điều hành</span>
             </div>
             <h2 className="text-xl font-bold text-neutral-900">
-              Nạp File SLDH Hàng ngày & Tổng hợp Tự động vào <span className="font-mono text-[#A61C3C]">Tổng quan (tomtat)</span> và <span className="font-mono text-[#A61C3C]">Chi tiết (chi tiết)</span>
+              Nạp file SLDH hàng ngày &amp; tổng hợp tự động vào{' '}
+              <span className="font-mono text-[#A61C3C]">Tổng quan (tomtat)</span> và{' '}
+              <span className="font-mono text-[#A61C3C]">Chi tiết (chi tiết)</span>
             </h2>
             <p className="text-xs text-neutral-500">
               Đã tích hợp sẵn 5 kỳ số liệu thực tế đính kèm: <strong>31/07/2026</strong> (449 dòng),{' '}
@@ -185,14 +190,6 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             >
               <RefreshCw className="w-3.5 h-3.5 text-[#0E7C47]" />
               <span>Đồng bộ 5 file đính kèm (T7 · T8 · T9 · T10 · T11)</span>
-            </button>
-            <button
-              type="button"
-              onClick={onExportTwoSheetExcel}
-              className="px-3.5 py-2 text-xs font-medium text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Xuất file Mẫu 2 Sheet (tomtat & chi tiết)</span>
             </button>
           </div>
         </div>
@@ -218,15 +215,14 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                 <span className="font-semibold text-[#A61C3C]">
                   Phương thức 01 · Tải lên file SLDH hàng ngày
                 </span>
-                <span className="font-mono">sldhDDMMYY.xlsx / .xls / .csv</span>
               </div>
               <h3 className="text-base font-bold text-neutral-900">
-                Chọn Tệp Excel Số liệu Điều hành Toàn Tỉnh / Khánh Sơn
+                Chọn tệp Excel số liệu điều hành
               </h3>
               <p className="text-xs text-neutral-600 leading-relaxed">
                 Khi bạn chọn tệp Excel hàng ngày (ví dụ <span className="font-mono">sldh301126.xlsx</span>),
-                hệ thống tự động bỏ qua cột của các chi nhánh khác, chỉ trích xuất cột{' '}
-                <strong>Code</strong>, <strong>Chỉ Tiêu</strong>, <strong>Khánh Sơn</strong> và{' '}
+                hệ thống tự động bỏ qua cột dư thừa, chỉ trích xuất cột{' '}
+                <strong>Code</strong>, <strong>Chỉ Tiêu</strong>, <strong>Số liệu thực hiện</strong> và{' '}
                 <strong>Ngày số liệu trong tiêu đề</strong> để tổng hợp vào 2 sheet báo cáo.
               </p>
             </div>
@@ -248,8 +244,8 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                 <Upload className="w-4 h-4" />
                 <span>
                   {isSyncing
-                    ? 'Đang trích xuất cột Khánh Sơn...'
-                    : 'Chọn tệp Excel SLDH hàng ngày (.xlsx / .xls / .csv)'}
+                    ? 'Đang trích xuất số liệu...'
+                    : 'Chọn tệp Excel SLDH hàng ngày'}
                 </span>
               </button>
             </div>
@@ -260,12 +256,11 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             <form onSubmit={handleSaveSchedule} className="space-y-3">
               <div className="flex items-center justify-between text-xs text-neutral-500">
                 <span className="font-semibold text-[#0E7C47]">
-                  Phương thức 02 · Thư mục SOLIEU (agribank4711@gmail.com)
+                  Phương thức 02 · Thư mục SOLIEU
                 </span>
-                <span className="font-mono">Tự động hàng ngày</span>
               </div>
               <h3 className="text-base font-bold text-neutral-900">
-                Cấu hình Lịch Đồng bộ & Đường dẫn Thư mục SOLIEU
+                Cấu hình lịch đồng bộ &amp; đường dẫn thư mục SOLIEU
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
@@ -352,7 +347,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             <FolderSync className="w-5 h-5 text-[#A61C3C]" />
             <div>
               <h3 className="text-base font-bold text-neutral-900">
-                Kho Lưu trữ Các Kỳ Số liệu Điều hành (Ngày · Tháng · Quý · Bán niên · Năm)
+                Kho lưu trữ các kỳ số liệu điều hành (ngày · tháng · quý · bán niên · năm)
               </h3>
               <p className="text-xs text-neutral-500">
                 Chọn bất kỳ tệp nào bên dưới để xem và kết xuất Sheet <span className="font-mono">tomtat</span> & Sheet <span className="font-mono">chi tiết</span> của kỳ đó
@@ -360,7 +355,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             </div>
           </div>
           <div className="text-xs text-neutral-500 font-mono">
-            Đơn vị: Chi nhánh Khánh Sơn (4711)
+            Kho lưu trữ theo kỳ báo cáo
           </div>
         </div>
 
@@ -369,65 +364,123 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             <thead>
               <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-semibold text-neutral-600">
                 <th className="py-3 px-4">Tên tệp Excel (SOLIEU)</th>
-                <th className="py-3 px-4">Tiêu đề & Ngày số liệu</th>
-                <th className="py-3 px-4 text-right">Nguồn vốn Khánh Sơn</th>
-                <th className="py-3 px-4 text-right">Dư nợ Khánh Sơn</th>
+                <th className="py-3 px-4">Tiêu đề &amp; Ngày số liệu</th>
+                <th className="py-3 px-4 text-right">Nguồn vốn (10100)</th>
+                <th className="py-3 px-4 text-right">Dư nợ (20000)</th>
                 <th className="py-3 px-4 text-right">Số dòng chi tiết</th>
                 <th className="py-3 px-4 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 text-xs">
-              {snapshots.map((snap) => {
-                const isCurrent = snap.id === activeSnapshotId;
-                const nv = snap.tomTatRows.find((r) => r.stt === 1)?.ngayHomNay ?? 0;
-                const dn = snap.tomTatRows.find((r) => r.stt === 3)?.ngayHomNay ?? 0;
-                return (
-                  <tr
-                    key={snap.id}
-                    className={`hover:bg-neutral-50 transition-colors ${
-                      isCurrent ? 'bg-[#A61C3C]/[0.03]' : ''
-                    }`}
-                  >
-                    <td className="py-3 px-4 font-mono font-medium text-neutral-900 flex items-center gap-2">
-                      <FileSpreadsheet className="w-4 h-4 text-[#0E7C47] shrink-0" />
-                      <span>{snap.fileName}</span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="font-mono font-semibold text-[#A61C3C] tabular-nums">
-                        {snap.reportDate}
-                      </div>
-                      <div className="text-[11px] text-neutral-500">{snap.titleLine}</div>
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono font-medium tabular-nums">
-                      {nv.toLocaleString('vi-VN')} trđ
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono font-medium tabular-nums">
-                      {dn.toLocaleString('vi-VN')} trđ
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums">
-                      {snap.detailRows.length} dòng
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      {isCurrent ? (
-                        <span className="font-semibold text-[#0E7C47]">
-                          Đang hiển thị trên 2 Sheet
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onSelectSnapshot(snap)}
-                          className="px-3 py-1 text-xs font-medium text-neutral-800 bg-neutral-100 hover:bg-[#A61C3C] hover:text-white rounded-md transition-colors cursor-pointer"
-                        >
-                          Xem báo cáo kỳ này
-                        </button>
-                      )}
-                    </td>
-                  </tr>
+              {(() => {
+                const totalPages = Math.max(1, Math.ceil(snapshots.length / ARCHIVE_PAGE_SIZE));
+                const safePage = Math.min(archivePage, totalPages);
+                const pageSnapshots = snapshots.slice(
+                  (safePage - 1) * ARCHIVE_PAGE_SIZE,
+                  safePage * ARCHIVE_PAGE_SIZE
                 );
-              })}
+                return pageSnapshots.map((snap) => {
+                  const isCurrent = snap.id === activeSnapshotId;
+                  const nv = snap.tomTatRows.find((r) => r.stt === 1)?.ngayHomNay ?? 0;
+                  const dn = snap.tomTatRows.find((r) => r.stt === 3)?.ngayHomNay ?? 0;
+                  return (
+                    <tr
+                      key={snap.id}
+                      className={`hover:bg-neutral-50 transition-colors ${
+                        isCurrent ? 'bg-[#A61C3C]/[0.03]' : ''
+                      }`}
+                    >
+                      <td className="py-3 px-4 font-mono font-medium text-neutral-900 flex items-center gap-2">
+                        <FileSpreadsheet className="w-4 h-4 text-[#0E7C47] shrink-0" />
+                        <span>{snap.fileName}</span>
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="font-mono font-semibold text-[#A61C3C] tabular-nums">
+                          {snap.reportDate}
+                        </div>
+                        <div className="text-[11px] text-neutral-500">{snap.titleLine}</div>
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-medium tabular-nums">
+                        {nv.toLocaleString('vi-VN')} trđ
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono font-medium tabular-nums">
+                        {dn.toLocaleString('vi-VN')} trđ
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums">
+                        {snap.detailRows.length} dòng
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        {isCurrent ? (
+                          <span className="font-semibold text-[#0E7C47]">
+                            Đang hiển thị trên 2 Sheet
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onSelectSnapshot(snap)}
+                            className="px-3 py-1 text-xs font-medium text-neutral-800 bg-neutral-100 hover:bg-[#A61C3C] hover:text-white rounded-md transition-colors cursor-pointer"
+                          >
+                            Xem báo cáo kỳ này
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                });
+              })()}
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Bar (10 rows per page) */}
+        {(() => {
+          const totalPages = Math.max(1, Math.ceil(snapshots.length / ARCHIVE_PAGE_SIZE));
+          const safePage = Math.min(archivePage, totalPages);
+          const startItem = snapshots.length === 0 ? 0 : (safePage - 1) * ARCHIVE_PAGE_SIZE + 1;
+          const endItem = Math.min(safePage * ARCHIVE_PAGE_SIZE, snapshots.length);
+          return (
+            <div className="px-6 py-3 bg-[#F8F9FA] border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-600">
+              <div>
+                Hiển thị <strong className="font-mono text-neutral-900">{startItem}–{endItem}</strong> trên tổng số{' '}
+                <strong className="font-mono text-neutral-900">{snapshots.length}</strong> kỳ (10 dòng/trang)
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setArchivePage(Math.max(1, safePage - 1))}
+                  className="px-2.5 py-1 bg-white border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-40 flex items-center gap-1 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Trước</span>
+                </button>
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => setArchivePage(pageNum)}
+                    className={`px-2.5 py-1 rounded-md font-mono cursor-pointer ${
+                      pageNum === safePage
+                        ? 'bg-[#A61C3C] text-white font-semibold'
+                        : 'bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setArchivePage(Math.min(totalPages, safePage + 1))}
+                  className="px-2.5 py-1 bg-white border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-40 flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Sau</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          );
+        })()}
       </section>
     </div>
   );

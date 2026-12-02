@@ -34,13 +34,13 @@ export const INITIAL_KHANHSON_DIRECTIVES: KhanhSonDirective[] = [
     code: 'ĐH-01/KS',
     codeRef: '10100 & 93102',
     pillar: 'Nguồn vốn & Hạn mức ĐCVNB',
-    title: 'Khôi phục Nguồn vốn huy động & Xử lý thiếu hụt Hạn mức ĐCV nội bộ VNĐ (-28.324 trđ)',
+    title: 'Khôi phục nguồn vốn huy động & xử lý thiếu hụt hạn mức ĐCV nội bộ VNĐ (-28.324 trđ)',
     currentDiagnosis:
       'Nguồn vốn theo cơ chế KH tại 30/11/2026 đạt 607.996 trđ (89,54% KH năm 679.000 trđ), giảm 53.946 trđ so với đầu tháng. Thực hiện ĐCVNB VNĐ đạt 409.176 trđ, thấp hơn hạn mức được giao (437.500 trđ) là -28.324 trđ.',
     quantitativeTarget:
       'Huy động tăng ròng tối thiểu +28.500 trđ trong nửa đầu tháng 12 để vượt hạn mức ĐCVNB và phấn đấu tiệm cận mốc 679.000 trđ cuối năm.',
     actionPlan:
-      'Làm việc trực tiếp với các đơn vị sự nghiệp, Ban QLDA và khách hàng tổ chức trên địa bàn huyện Khánh Sơn để giữ nguồn tiền gửi thanh toán; đẩy mạnh tiết kiệm dân cư kỳ hạn 6-12 tháng và tiền gửi trực tuyến (hiện đạt 54.309 trđ).',
+      'Làm việc trực tiếp với các đơn vị sự nghiệp, Ban QLDA và khách hàng tổ chức trên địa bàn để giữ nguồn tiền gửi thanh toán; đẩy mạnh tiết kiệm dân cư kỳ hạn 6-12 tháng và tiền gửi trực tuyến (hiện đạt 54.309 trđ).',
     assignedUnit: 'Bộ phận Kế hoạch Nguồn vốn & Giao dịch viên (11 CBNV)',
     deadline: '25/12/2026',
     priority: 'Trọng tâm cấp bách',
@@ -48,27 +48,27 @@ export const INITIAL_KHANHSON_DIRECTIVES: KhanhSonDirective[] = [
   },
   {
     id: 'ks-dir-2',
-    code: 'ĐH-02/KS',
+    code: 'ĐH-02',
     codeRef: '20000 & 000006',
     pillar: 'Dư nợ tín dụng & Cơ cấu BĐS',
-    title: 'Giải ngân hoàn thành 100% Kế hoạch Dư nợ Năm (còn 3.179 trđ) & Rà soát chỉ tiêu Dư nợ BĐS KHCN',
+    title: 'Giải ngân hoàn thành 100% kế hoạch dư nợ năm (còn 3.179 trđ) & rà soát chỉ tiêu dư nợ BĐS KHCN',
     currentDiagnosis:
       'Tổng dư nợ đạt 198.821 trđ (vượt KH tháng +3.821 trđ, đạt 125,58% KHTT tháng), chỉ còn thiếu 3.179 trđ so với KH Quý & Năm (202.000 trđ). Tuy nhiên dòng Cảnh báo 000006 ghi nhận Dư nợ BĐS KHCN (6.524 trđ) vượt KH quý (3.000 trđ) là +3.524 trđ.',
     quantitativeTarget:
       'Giải ngân ròng +3.200 đến +3.500 trđ vào lĩnh vực Nông nghiệp nông thôn (hiện chiếm 96,56%); không phát sinh tăng thêm dư nợ phân nhóm BĐS KHCN.',
     actionPlan:
-      'Giao 04 CBTD tập trung giải ngân vốn chăm sóc sầu riêng, nông sản chủ lực Khánh Sơn; rà soát chuẩn hóa lại mã ngành/mục đích vay đối với các khoản vay sửa chữa nhà ở nông thôn (4.047 trđ).',
-    assignedUnit: 'Tổ Tín dụng (04 CBTD Khánh Sơn)',
+      'Giao 04 CBTD tập trung giải ngân vốn chăm sóc sầu riêng, nông sản chủ lực địa bàn; rà soát chuẩn hóa lại mã ngành/mục đích vay đối với các khoản vay sửa chữa nhà ở nông thôn (4.047 trđ).',
+    assignedUnit: 'Tổ Tín dụng (04 CBTD)',
     deadline: '24/12/2026',
     priority: 'Ưu tiên cao',
     status: 'Đạt tiến độ',
   },
   {
     id: 'ks-dir-3',
-    code: 'ĐH-03/KS',
+    code: 'ĐH-03',
     codeRef: '80000 & 83004',
     pillar: 'Thu dịch vụ & Tài chính CLTC',
-    title: 'Về đích sớm Kế hoạch Thu dịch vụ Năm (còn 182 trđ) & Đẩy mạnh thu lãi hoàn thành CLTC Tài chính',
+    title: 'Về đích sớm kế hoạch thu dịch vụ năm (còn 182 trđ) & đẩy mạnh thu lãi hoàn thành CLTC tài chính',
     currentDiagnosis:
       'Thu dịch vụ đạt 2.142 trđ (100,55% tiến độ, đạt 92,17% KH năm 2.324 trđ). CLTC chưa lương sau TLDP lũy kế 10T đạt 12.696 trđ / KH năm 17.608 trđ (72,10% KH năm, còn thiếu 4.912 trđ của 2 tháng 11-12).',
     quantitativeTarget:
@@ -82,12 +82,12 @@ export const INITIAL_KHANHSON_DIRECTIVES: KhanhSonDirective[] = [
   },
   {
     id: 'ks-dir-4',
-    code: 'ĐH-04/KS',
+    code: 'ĐH-04',
     codeRef: '51000 & 36000',
     pillar: 'Chất lượng tín dụng & Thu XLRR',
-    title: 'Giữ vững Tỷ lệ Nợ xấu 0,09% & Kiểm soát Nợ nhóm 2 (779 trđ) không để chuyển nhóm cuối năm',
+    title: 'Giữ vững tỷ lệ nợ xấu 0,09% & kiểm soát nợ nhóm 2 (779 trđ) không để chuyển nhóm cuối năm',
     currentDiagnosis:
-      'Khánh Sơn kiểm soát chất lượng nợ rất tốt: Nợ xấu chỉ 179 trđ (0,09%, thấp hơn nhiều so với trần 0,30%), Thu nợ XLRR đạt 37/35 trđ (105,71% KH năm). Nợ nhóm 2 hiện ở mức 779 trđ (0,39%, đã giảm 268 trđ so với đầu tháng).',
+      'Đơn vị kiểm soát chất lượng nợ rất tốt: Nợ xấu chỉ 179 trđ (0,09%, thấp hơn nhiều so với trần 0,30%), Thu nợ XLRR đạt 37/35 trđ (105,71% KH năm). Nợ nhóm 2 hiện ở mức 779 trđ (0,39%, đã giảm 268 trđ so với đầu tháng).',
     quantitativeTarget:
       'Kéo giảm Nợ nhóm 2 xuống dưới 500 trđ (< 0,25%); giữ tỷ lệ nợ xấu nội bảng dưới 0,10% và thu thêm 5-10 trđ nợ XLRR.',
     actionPlan:
@@ -151,14 +151,14 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
     if (!newTitle.trim()) return;
     const item: KhanhSonDirective = {
       id: `ks-dir-${Date.now()}`,
-      code: `ĐH-0${directives.length + 1}/KS`,
+      code: `ĐH-0${directives.length + 1}`,
       codeRef: newCodeRef,
       pillar: newPillar,
       title: newTitle.trim(),
       currentDiagnosis: newDiagnosis.trim() || `Số liệu thực tế ngày ${snapshot.reportDate}`,
       quantitativeTarget: newTarget.trim() || 'Hoàn thành 100% kế hoạch phân giao',
-      actionPlan: newAction.trim() || 'Triển khai đến 11 CBNV và 04 CBTD Chi nhánh Khánh Sơn',
-      assignedUnit: 'Ban Giám đốc & Các bộ phận nghiệp vụ Khánh Sơn',
+      actionPlan: newAction.trim() || 'Triển khai đến 11 CBNV và 04 CBTD',
+      assignedUnit: 'Ban Giám đốc & Các bộ phận nghiệp vụ',
       deadline: '31/12/2026',
       priority: 'Trọng tâm cấp bách',
       status: 'Đang triển khai',
@@ -180,7 +180,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             <AlertTriangle className="w-5 h-5 text-[#A61C3C]" />
             <div>
               <h2 className="text-lg font-bold text-neutral-900">
-                01. Phân tích Nhóm Chỉ tiêu Cảnh báo Sớm (Code 000001 – 0000091) · Chi nhánh Khánh Sơn
+                01. Phân tích nhóm chỉ tiêu cảnh báo sớm
               </h2>
               <p className="text-xs text-neutral-500">
                 Trích xuất tự động từ nhóm dòng Cảnh báo đầu bảng của tệp{' '}
@@ -194,7 +194,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
           <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
             <div className="flex items-center justify-between text-neutral-500">
-              <span>Code 000008 · Hạn mức ĐCVNB VNĐ</span>
+              <span>Hạn mức ĐCVNB VNĐ</span>
               <span className="font-mono text-[#DC2626] font-semibold">Cần lưu ý</span>
             </div>
             <div className="text-lg font-bold font-mono text-[#DC2626] tabular-nums">
@@ -208,7 +208,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
 
           <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
             <div className="flex items-center justify-between text-neutral-500">
-              <span>Code 000006 · Dư nợ BĐS KHCN</span>
+              <span>Dư nợ BĐS KHCN</span>
               <span className="font-mono text-[#D97706] font-semibold">Vượt KH Quý</span>
             </div>
             <div className="text-lg font-bold font-mono text-[#D97706] tabular-nums">
@@ -222,21 +222,20 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
 
           <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
             <div className="flex items-center justify-between text-neutral-500">
-              <span>Code 000002 & 000003 · Nợ phát sinh</span>
+              <span>Nợ phát sinh</span>
               <span className="font-mono text-[#0E7C47] font-semibold">An toàn</span>
             </div>
             <div className="text-lg font-bold font-mono text-[#0E7C47] tabular-nums">
               0 triệu đ
             </div>
             <p className="text-neutral-600 leading-relaxed">
-              Không phát sinh nợ nhóm 2 hoặc nợ xấu tăng mới từ 500 triệu đồng trở lên tại Chi nhánh
-              Khánh Sơn.
+              Không phát sinh nợ nhóm 2 hoặc nợ xấu tăng mới từ 500 triệu đồng trở lên trong kỳ báo cáo.
             </p>
           </div>
 
           <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
             <div className="flex items-center justify-between text-neutral-500">
-              <span>Code 11100 · Tỷ lệ CASA Khánh Sơn</span>
+              <span>Tỷ lệ CASA</span>
               <span className="font-mono text-[#0E7C47] font-semibold">Top 1 Toàn Tỉnh</span>
             </div>
             <div className="text-lg font-bold font-mono text-[#0E7C47] tabular-nums">
@@ -257,11 +256,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             <Calculator className="w-5 h-5 text-[#A61C3C]" />
             <div>
               <h2 className="text-lg font-bold text-neutral-900">
-                02. Lập Kế hoạch Hoàn thành Chỉ tiêu Năm & Giao khoán Định mức (11 CBNV · 04 CBTD)
+                02. Lập kế hoạch hoàn thành chỉ tiêu năm &amp; giao khoán định mức (11 CBNV · 04 CBTD)
               </h2>
               <p className="text-xs text-neutral-500">
                 Tính toán khối lượng cần thực hiện mỗi ngày và bình quân trên từng Cán bộ nhân viên /
-                Cán bộ tín dụng Chi nhánh Khánh Sơn
+                Cán bộ tín dụng
               </p>
             </div>
           </div>
@@ -408,8 +407,8 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             </div>
 
             <div className="p-3 bg-white border border-neutral-200 rounded-lg text-xs text-neutral-600 leading-relaxed">
-              <strong>Định hướng giao khoán Chi nhánh Khánh Sơn:</strong> Với quy mô nhân sự{' '}
-              <strong>11 lao động (Code 93203)</strong> và <strong>04 CBTD (Code 93204)</strong>,
+              <strong>Định hướng giao khoán chỉ tiêu:</strong> Với quy mô nhân sự{' '}
+              <strong>11 lao động</strong> và <strong>04 CBTD</strong>,
               mỗi CBTD chỉ cần giải ngân ròng thêm{' '}
               <strong className="font-mono text-[#0E7C47]">
                 {formatSldhNumber(Math.max(0, Math.round(dnGap / 4)))} triệu đồng
@@ -424,17 +423,17 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
         </div>
       </section>
 
-      {/* Section 3: Strategic Directives for Chi nhánh Khánh Sơn */}
+      {/* Section 3: Strategic Directives */}
       <section className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Compass className="w-5 h-5 text-[#A61C3C]" />
             <div>
               <h3 className="text-base font-bold text-neutral-900">
-                03. Đề xuất Định hướng & Giải pháp Điều hành Trọng tâm — Agribank Chi nhánh Khánh Sơn
+                03. Đề xuất định hướng &amp; giải pháp điều hành trọng tâm
               </h3>
               <p className="text-xs text-neutral-500">
-                Gắn trực tiếp với các mã chỉ tiêu (Code) trên tệp số liệu điều hành hàng ngày
+                Gắn trực tiếp với các chỉ tiêu trên tệp số liệu điều hành hàng ngày
               </p>
             </div>
           </div>
@@ -461,13 +460,13 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   type="text"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Nhập tiêu đề chỉ đạo điều hành tại Chi nhánh Khánh Sơn..."
+                  placeholder="Nhập tiêu đề chỉ đạo điều hành..."
                   className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg"
                   required
                 />
               </div>
               <div>
-                <label className="block text-neutral-600 mb-1">Mã Code liên quan</label>
+                <label className="block text-neutral-600 mb-1">Nhóm chỉ tiêu liên quan</label>
                 <input
                   type="text"
                   value={newCodeRef}
@@ -530,8 +529,6 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               <div className="space-y-2.5 max-w-4xl">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
                   <span className="font-mono font-semibold text-[#A61C3C]">{dir.code}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-mono text-neutral-700">Code: {dir.codeRef}</span>
                   <span aria-hidden="true">·</span>
                   <span className="font-medium text-neutral-700">{dir.pillar}</span>
                   <span aria-hidden="true">·</span>

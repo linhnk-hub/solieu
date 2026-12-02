@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Calendar, FileSpreadsheet, FolderOpen } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Calendar, Lock } from 'lucide-react';
 import {
   buildTomTatFromDetailRows,
   DailySldhSnapshot,
@@ -9,14 +9,33 @@ import {
   ReportingPeriodMode,
   TomTatRow,
 } from './utils/sldhParserAndAggregator';
+import {
+  checkSessionStillUnlocked,
+  hasActiveAuthRequirement,
+  loadLocalSecurityConfig,
+  LocalSecurityConfig,
+  lockSessionNow,
+  markSessionUnlocked,
+  saveLocalSecurityConfig,
+} from './utils/securityCrypto';
 import { ExecutiveOverview } from './components/ExecutiveOverview';
 import { DetailedOperationsTable } from './components/DetailedOperationsTable';
 import { FinancialPlanningAdvisory } from './components/FinancialPlanningAdvisory';
 import { SolieuSyncCenter } from './components/SolieuSyncCenter';
+import { AuthGateScreen } from './components/AuthGateScreen';
+import { SecuritySettingsPanel } from './components/SecuritySettingsPanel';
 
-type ActiveTab = 'TOMTAT' | 'CHITIET' | 'PLANNING' | 'SOLIEU_SYNC';
+type ActiveTab = 'TOMTAT' | 'CHITIET' | 'PLANNING' | 'SOLIEU_SYNC' | 'SETTINGS';
 
 export default function App() {
+  const [securityConfig, setSecurityConfig] = useState<LocalSecurityConfig>(() =>
+    loadLocalSecurityConfig()
+  );
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() =>
+    checkSessionStillUnlocked(loadLocalSecurityConfig())
+  );
+  const lastActivityRef = useRef<number>(Date.now());
+
   const [snapshots, setSnapshots] = useState<DailySldhSnapshot[]>(() =>
     getInitialSnapshots()
   );
@@ -28,9 +47,72 @@ export default function App() {
   // Sync schedule settings
   const [autoSyncEnabled, setAutoSyncEnabled] = useState<boolean>(true);
   const [autoSyncTime, setAutoSyncTime] = useState<string>('07:30');
-  const [driveFolderPath, setDriveFolderPath] = useState<string>(
-    'agribank4711@gmail.com / My Drive / SOLIEU'
-  );
+  const [driveFolderPath, setDriveFolderPath] = useState<string>('SOLIEU');
+
+  const authRequired = hasActiveAuthRequirement(securityConfig);
+
+  useEffect(() => {
+    if (!authRequired || !isUnlocked || securityConfig.autoLockMinutes <= 0) {
+      return;
+    }
+
+    let lastSavedTouch = Date.now();
+    const recordActivity = () => {
+      const now = Date.now();
+      lastActivityRef.current = now;
+      if (now - lastSavedTouch > 15000) {
+        lastSavedTouch = now;
+        markSessionUnlocked();
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll'];
+    events.forEach((evt) => window.addEventListener(evt, recordActivity, { passive: true }));
+
+    const intervalId = window.setInterval(() => {
+      const idleMs = Date.now() - lastActivityRef.current;
+      if (idleMs >= securityConfig.autoLockMinutes * 60 * 1000) {
+        lockSessionNow();
+        setIsUnlocked(false);
+      }
+    }, 15000);
+
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, recordActivity));
+      window.clearInterval(intervalId);
+    };
+  }, [authRequired, isUnlocked, securityConfig.autoLockMinutes]);
+
+  const handleUpdateSecurityConfig = (nextConfig: LocalSecurityConfig) => {
+    saveLocalSecurityConfig(nextConfig);
+    setSecurityConfig(nextConfig);
+    if (hasActiveAuthRequirement(nextConfig) && isUnlocked) {
+      lastActivityRef.current = Date.now();
+      markSessionUnlocked();
+    } else if (!hasActiveAuthRequirement(nextConfig)) {
+      setIsUnlocked(true);
+    }
+  };
+
+  const handleUnlockSuccess = () => {
+    lastActivityRef.current = Date.now();
+    markSessionUnlocked();
+    setIsUnlocked(true);
+  };
+
+  const handleLockNow = () => {
+    lockSessionNow();
+    setIsUnlocked(false);
+  };
+
+  if (authRequired && !isUnlocked) {
+    return (
+      <AuthGateScreen
+        config={securityConfig}
+        onUnlockSuccess={handleUnlockSuccess}
+      />
+    );
+  }
 
   const activeSnapshot =
     snapshots.find((s) => s.id === activeSnapshotId) || snapshots[0];
@@ -96,22 +178,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F9FA] text-neutral-900">
-      {/* Strict 3-Zone Top Bar Contract with Agribank Burgundy Identity */}
+      {/* Top Bar */}
       <header className="bg-[#A61C3C] text-white border-b border-[#8C1531]">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-8 px-6 py-4">
-          {/* Zone 1: Single text element wordmark */}
-          <a
-            href="#tomtat"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveTab('TOMTAT');
-            }}
-            className="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 font-display"
-          >
-            Agribank Khánh Sơn
-          </a>
-
-          {/* Zone 2: 4 clean single-line text navigation links */}
           <nav className="flex items-center gap-6 text-sm font-medium text-white/90 overflow-x-auto">
             <a
               href="#tomtat"
@@ -153,7 +222,7 @@ export default function App() {
                   : 'border-transparent hover:text-white hover:border-white/50'
               }`}
             >
-              Phân tích & Kế hoạch
+              Phân tích &amp; kế hoạch
             </a>
             <a
               href="#solieu"
@@ -169,9 +238,22 @@ export default function App() {
             >
               Dữ liệu
             </a>
+            <a
+              href="#caidat"
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveTab('SETTINGS');
+              }}
+              className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                activeTab === 'SETTINGS'
+                  ? 'border-white text-white font-semibold'
+                  : 'border-transparent hover:text-white hover:border-white/50'
+              }`}
+            >
+              Cài đặt
+            </a>
           </nav>
 
-          {/* Zone 3: 1 primary action */}
           <div className="flex items-center shrink-0">
             <button
               type="button"
@@ -188,17 +270,6 @@ export default function App() {
       <div className="bg-white border-b border-neutral-200">
         <div className="max-w-[1440px] mx-auto px-6 py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex flex-wrap items-center gap-3 text-neutral-600">
-            <span className="flex items-center gap-1.5 font-medium text-neutral-800">
-              <FolderOpen className="w-3.5 h-3.5 text-[#0E7C47]" />
-              <span className="font-mono">{driveFolderPath}</span>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="flex items-center gap-1.5">
-              <FileSpreadsheet className="w-3.5 h-3.5 text-[#A61C3C]" />
-              <span>File nguồn:</span>
-              <strong className="font-mono text-neutral-900">{activeSnapshot.fileName}</strong>
-            </span>
-            <span aria-hidden="true">·</span>
             <span>
               Kỳ tổng hợp:{' '}
               <strong className="text-[#0E7C47]">{PERIOD_MODE_LABELS[periodMode]}</strong>
@@ -231,6 +302,17 @@ export default function App() {
             >
               Nạp file SLDH mới
             </button>
+            {authRequired && (
+              <button
+                type="button"
+                onClick={handleLockNow}
+                className="px-2.5 py-1 text-xs font-medium text-neutral-700 hover:text-[#A61C3C] border border-neutral-300 rounded-md flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                title="Khóa màn hình và yêu cầu đăng nhập lại"
+              >
+                <Lock className="w-3 h-3" />
+                <span>Khóa</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -283,27 +365,15 @@ export default function App() {
             onExportTwoSheetExcel={handleExportExcel}
           />
         )}
-      </main>
 
-      {/* Quiet Institutional Footer */}
-      <footer className="bg-white border-t border-neutral-200 mt-12">
-        <div className="max-w-[1440px] mx-auto px-6 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-neutral-500">
-          <div>
-            Ngân hàng Nông nghiệp và Phát triển Nông thôn Việt Nam (Agribank) · Chi nhánh Khánh Sơn
-            (4711) · Báo cáo Số liệu Điều hành (Sheet <span className="font-mono">tomtat</span> &
-            Sheet <span className="font-mono">chi tiết</span>)
-          </div>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              className="hover:text-[#A61C3C] transition-colors cursor-pointer"
-            >
-              Xuất file Excel 2 Sheet (tomtat & chi tiết)
-            </button>
-          </div>
-        </div>
-      </footer>
+        {activeTab === 'SETTINGS' && (
+          <SecuritySettingsPanel
+            config={securityConfig}
+            onUpdateConfig={handleUpdateSecurityConfig}
+            onLockNow={handleLockNow}
+          />
+        )}
+      </main>
     </div>
   );
 }

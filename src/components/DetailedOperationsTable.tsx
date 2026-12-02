@@ -132,7 +132,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-              <span className="font-semibold text-[#A61C3C]">SHEET 02: CHI TIẾT</span>
+              <span className="font-semibold text-[#A61C3C]">Sheet 02: chi tiết</span>
               <span aria-hidden="true">·</span>
               <span className="font-mono font-semibold text-neutral-800">
                 {snapshot.titleLine}
@@ -141,12 +141,12 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
               <span className="font-mono">{snapshot.fxLine}</span>
             </div>
             <h2 className="text-xl font-bold text-neutral-900">
-              Bảng Số liệu Điều hành Chi tiết — Cột <span className="text-[#A61C3C]">Code, Chỉ Tiêu, Khánh Sơn</span> & Ngày số liệu ({snapshot.reportDate})
+              Bảng số liệu điều hành chi tiết — cột <span className="text-[#A61C3C]">Code, Chỉ tiêu, Số liệu thực hiện</span> &amp; ngày số liệu ({snapshot.reportDate})
             </h2>
             <p className="text-xs text-neutral-500">
               Trích xuất trực tiếp từ tệp Excel hàng ngày{' '}
               <span className="font-mono text-neutral-800">{snapshot.fileName}</span>. Khi chỉnh sửa
-              số liệu cột Khánh Sơn tại đây, bảng Tóm tắt (<span className="font-mono">Sheet tomtat</span>) sẽ tự động cập nhật theo.
+              số liệu thực hiện tại đây, bảng Tóm tắt (<span className="font-mono">Sheet tomtat</span>) sẽ tự động cập nhật theo.
             </p>
           </div>
 
@@ -239,7 +239,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                     : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
-                Chuẩn 4 cột (Code · Chỉ tiêu · Khánh Sơn · Ngày)
+                Chuẩn 4 cột (Code · Chỉ tiêu · Thực hiện · Ngày)
               </button>
               <button
                 type="button"
@@ -266,7 +266,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
             <strong className="text-[#A61C3C]">{PERIOD_MODE_LABELS[periodMode]}</strong>
           </div>
           <div className="font-mono text-neutral-500">
-            Tiêu đề gốc: {snapshot.titleLine} · Cột trích xuất: Code, Chỉ Tiêu, Khánh Sơn
+            Tiêu đề gốc: {snapshot.titleLine} · Cột trích xuất: Code, Chỉ Tiêu, Số liệu thực hiện
           </div>
         </div>
 
@@ -300,7 +300,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                     Chỉ Tiêu
                   </th>
                   <th className="py-3 px-4 text-right border-r border-neutral-200 bg-[#A61C3C]/10 text-[#A61C3C] w-40">
-                    Khánh Sơn
+                    Số liệu thực hiện
                   </th>
                   <th className="py-3 px-4 text-center border-r border-neutral-200 w-32">
                     Ngày số liệu
@@ -472,7 +472,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                             type="button"
                             onClick={() => startEdit(row)}
                             className="p-1 text-neutral-400 hover:text-[#A61C3C] rounded cursor-pointer"
-                            title="Sửa giá trị cột Khánh Sơn"
+                            title="Sửa giá trị thực hiện"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
