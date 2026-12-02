@@ -18,6 +18,14 @@ import {
   markSessionUnlocked,
   saveLocalSecurityConfig,
 } from './utils/securityCrypto';
+import {
+  DriveSyncConfig,
+  fetchLatestSldhFromAppsScript,
+  loadCachedDriveSnapshots,
+  loadDriveSyncConfig,
+  saveCachedDriveSnapshots,
+  saveDriveSyncConfig,
+} from './utils/driveAppsScriptSync';
 import { ExecutiveOverview } from './components/ExecutiveOverview';
 import { DetailedOperationsTable } from './components/DetailedOperationsTable';
 import { FinancialPlanningAdvisory } from './components/FinancialPlanningAdvisory';
@@ -36,18 +44,34 @@ export default function App() {
   );
   const lastActivityRef = useRef<number>(Date.now());
 
-  const [snapshots, setSnapshots] = useState<DailySldhSnapshot[]>(() =>
-    getInitialSnapshots()
-  );
-  const [activeSnapshotId, setActiveSnapshotId] = useState<string>('sldh-301126');
+  const [snapshots, setSnapshots] = useState<DailySldhSnapshot[]>(() => {
+    const cachedDrive = loadCachedDriveSnapshots();
+    const initial = getInitialSnapshots();
+    const seen = new Set<string>();
+    const merged: DailySldhSnapshot[] = [];
+    for (const snap of [...cachedDrive, ...initial]) {
+      if (!seen.has(snap.id)) {
+        seen.add(snap.id);
+        merged.push(snap);
+      }
+    }
+    return merged;
+  });
+  const [activeSnapshotId, setActiveSnapshotId] = useState<string>(() => {
+    const cachedDrive = loadCachedDriveSnapshots();
+    return cachedDrive[0]?.id || 'sldh-301126';
+  });
   const [activeTab, setActiveTab] = useState<ActiveTab>('TOMTAT');
   const [periodMode, setPeriodMode] = useState<ReportingPeriodMode>('NGAY');
   const [highlightedCode, setHighlightedCode] = useState<string | null>(null);
 
-  // Sync schedule settings
-  const [autoSyncEnabled, setAutoSyncEnabled] = useState<boolean>(true);
-  const [autoSyncTime, setAutoSyncTime] = useState<string>('07:30');
-  const [driveFolderPath, setDriveFolderPath] = useState<string>('SOLIEU');
+  // Google Drive Apps Script auto-sync settings
+  const [driveSyncConfig, setDriveSyncConfig] = useState<DriveSyncConfig>(() =>
+    loadDriveSyncConfig()
+  );
+  const [isAutoSyncingDrive, setIsAutoSyncingDrive] = useState<boolean>(false);
+  const hasAutoSyncedOnUnlockRef = useRef<boolean>(false);
+  const lastScheduledSlotRef = useRef<string>('');
 
   const authRequired = hasActiveAuthRequirement(securityConfig);
 
@@ -98,6 +122,94 @@ export default function App() {
     lastActivityRef.current = Date.now();
     markSessionUnlocked();
     setIsUnlocked(true);
+  };
+
+  const handleSyncFromDrive = async (
+    overrideConfig?: DriveSyncConfig
+  ): Promise<DailySldhSnapshot> => {
+    const cfg = overrideConfig || driveSyncConfig;
+    setIsAutoSyncingDrive(true);
+    try {
+      const { snapshot } = await fetchLatestSldhFromAppsScript(
+        cfg.scriptUrl,
+        cfg.apiToken,
+        cfg.driveFolderPath
+      );
+
+      setSnapshots((prev) => {
+        const filtered = prev.filter((s) => s.id !== snapshot.id);
+        const next = [snapshot, ...filtered];
+        saveCachedDriveSnapshots(next);
+        return next;
+      });
+      setActiveSnapshotId(snapshot.id);
+
+      const now = new Date();
+      const updatedCfg: DriveSyncConfig = {
+        ...cfg,
+        lastSyncAt: `${now.toLocaleDateString('vi-VN')} ${now.toTimeString().slice(0, 8)}`,
+        lastSyncedFileName: snapshot.fileName,
+      };
+      saveDriveSyncConfig(updatedCfg);
+      setDriveSyncConfig(updatedCfg);
+
+      return snapshot;
+    } finally {
+      setIsAutoSyncingDrive(false);
+    }
+  };
+
+  // Auto-sync from Google Drive once right after unlock when configured
+  useEffect(() => {
+    if (!isUnlocked) {
+      hasAutoSyncedOnUnlockRef.current = false;
+      return;
+    }
+    if (
+      hasAutoSyncedOnUnlockRef.current ||
+      !driveSyncConfig.autoSyncEnabled ||
+      !driveSyncConfig.scriptUrl.trim() ||
+      !driveSyncConfig.apiToken.trim()
+    ) {
+      return;
+    }
+    hasAutoSyncedOnUnlockRef.current = true;
+    handleSyncFromDrive(driveSyncConfig).catch(() => {
+      // Silent background failure on auto-sync; user can retry with details in Dữ liệu tab
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isUnlocked]);
+
+  // Scheduled daily auto-sync timer while workspace is open
+  useEffect(() => {
+    if (
+      !isUnlocked ||
+      !driveSyncConfig.autoSyncEnabled ||
+      !driveSyncConfig.scriptUrl.trim() ||
+      !driveSyncConfig.apiToken.trim()
+    ) {
+      return;
+    }
+    const timerId = window.setInterval(() => {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const currentSlot = `${now.toISOString().slice(0, 10)}_${hh}:${mm}`;
+      if (`${hh}:${mm}` === driveSyncConfig.autoSyncTime && lastScheduledSlotRef.current !== currentSlot) {
+        lastScheduledSlotRef.current = currentSlot;
+        handleSyncFromDrive(driveSyncConfig).catch(() => {
+          // Silent retry on next manual trigger or reload
+        });
+      }
+    }, 30000);
+
+    return () => window.clearInterval(timerId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isUnlocked, driveSyncConfig.autoSyncEnabled, driveSyncConfig.autoSyncTime, driveSyncConfig.scriptUrl, driveSyncConfig.apiToken]);
+
+  const handleUpdateDriveSyncConfig = (nextConfig: DriveSyncConfig) => {
+    saveDriveSyncConfig(nextConfig);
+    setDriveSyncConfig(nextConfig);
   };
 
   const handleLockNow = () => {
@@ -352,16 +464,12 @@ export default function App() {
           <SolieuSyncCenter
             snapshots={snapshots}
             activeSnapshotId={activeSnapshot.id}
-            autoSyncEnabled={autoSyncEnabled}
-            autoSyncTime={autoSyncTime}
-            driveFolderPath={driveFolderPath}
+            driveSyncConfig={driveSyncConfig}
+            isAutoSyncingDrive={isAutoSyncingDrive}
             onSelectSnapshot={handleSelectSnapshot}
             onUploadSnapshotSuccess={handleUploadSnapshotSuccess}
-            onUpdateSyncSettings={(enabled, time, path) => {
-              setAutoSyncEnabled(enabled);
-              setAutoSyncTime(time);
-              setDriveFolderPath(path);
-            }}
+            onUpdateDriveSyncConfig={handleUpdateDriveSyncConfig}
+            onSyncFromDrive={handleSyncFromDrive}
             onExportTwoSheetExcel={handleExportExcel}
           />
         )}

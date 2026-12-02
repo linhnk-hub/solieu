@@ -1,11 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
   FolderSync,
+  KeyRound,
   Link2,
   RefreshCw,
   Upload,
@@ -14,40 +17,62 @@ import {
   DailySldhSnapshot,
   parseDailySldhExcelBuffer,
 } from '../utils/sldhParserAndAggregator';
+import { DriveSyncConfig } from '../utils/driveAppsScriptSync';
 
 const ARCHIVE_PAGE_SIZE = 10;
 
 interface SolieuSyncCenterProps {
   snapshots: DailySldhSnapshot[];
   activeSnapshotId: string;
-  autoSyncEnabled: boolean;
-  autoSyncTime: string;
-  driveFolderPath: string;
+  driveSyncConfig: DriveSyncConfig;
+  isAutoSyncingDrive: boolean;
   onSelectSnapshot: (snap: DailySldhSnapshot) => void;
   onUploadSnapshotSuccess: (snap: DailySldhSnapshot) => void;
-  onUpdateSyncSettings: (enabled: boolean, time: string, path: string) => void;
+  onUpdateDriveSyncConfig: (nextConfig: DriveSyncConfig) => void;
+  onSyncFromDrive: (overrideConfig?: DriveSyncConfig) => Promise<DailySldhSnapshot>;
   onExportTwoSheetExcel: () => void;
 }
 
 export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   snapshots,
   activeSnapshotId,
-  autoSyncEnabled,
-  autoSyncTime,
-  driveFolderPath,
+  driveSyncConfig,
+  isAutoSyncingDrive,
   onSelectSnapshot,
   onUploadSnapshotSuccess,
-  onUpdateSyncSettings,
+  onUpdateDriveSyncConfig,
+  onSyncFromDrive,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [sharedSheetUrl, setSharedSheetUrl] = useState<string>('');
+  const [scriptUrl, setScriptUrl] = useState<string>(driveSyncConfig.scriptUrl);
+  const [apiToken, setApiToken] = useState<string>(driveSyncConfig.apiToken);
+  const [showToken, setShowToken] = useState<boolean>(false);
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
-  const [localTime, setLocalTime] = useState<string>(autoSyncTime);
-  const [localPath, setLocalPath] = useState<string>(driveFolderPath);
-  const [localAuto, setLocalAuto] = useState<boolean>(autoSyncEnabled);
+  const [localTime, setLocalTime] = useState<string>(driveSyncConfig.autoSyncTime);
+  const [localPath, setLocalPath] = useState<string>(driveSyncConfig.driveFolderPath);
+  const [localAuto, setLocalAuto] = useState<boolean>(driveSyncConfig.autoSyncEnabled);
   const [archivePage, setArchivePage] = useState<number>(1);
+
+  useEffect(() => {
+    setScriptUrl(driveSyncConfig.scriptUrl);
+    setApiToken(driveSyncConfig.apiToken);
+    setLocalTime(driveSyncConfig.autoSyncTime);
+    setLocalPath(driveSyncConfig.driveFolderPath);
+    setLocalAuto(driveSyncConfig.autoSyncEnabled);
+  }, [driveSyncConfig]);
+
+  const busy = isSyncing || isAutoSyncingDrive;
+
+  const buildCurrentFormConfig = (): DriveSyncConfig => ({
+    ...driveSyncConfig,
+    scriptUrl: scriptUrl.trim(),
+    apiToken: apiToken.trim(),
+    autoSyncEnabled: localAuto,
+    autoSyncTime: localTime,
+    driveFolderPath: localPath.trim() || 'SOLIEU',
+  });
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -105,55 +130,37 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     }
   };
 
-  const handleFetchFromSharedLink = async (e: React.FormEvent) => {
+  const handleSaveSchedule = (e: React.FormEvent) => {
     e.preventDefault();
+    setSyncError(null);
+    const nextConfig = buildCurrentFormConfig();
+    onUpdateDriveSyncConfig(nextConfig);
+    setSyncMessage(
+      `Đã lưu cấu hình kết nối Google Drive (thư mục "${nextConfig.driveFolderPath}", đồng bộ hàng ngày lúc ${nextConfig.autoSyncTime}).`
+    );
+  };
+
+  const handleSyncDriveNow = async () => {
     setSyncError(null);
     setSyncMessage(null);
     setIsSyncing(true);
 
     try {
-      const trimmed = sharedSheetUrl.trim();
-      if (trimmed) {
-        const sheetIdMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-        const fetchUrl = sheetIdMatch
-          ? `https://docs.google.com/spreadsheets/d/${sheetIdMatch[1]}/export?format=xlsx`
-          : trimmed;
-
-        const response = await fetch(fetchUrl);
-        if (!response.ok) {
-          throw new Error(
-            'Không thể tải trực tiếp từ liên kết này. Vui lòng chọn tệp Excel trực tiếp từ máy tính.'
-          );
-        }
-        const buffer = await response.arrayBuffer();
-        const newSnap = parseDailySldhExcelBuffer(
-          buffer,
-          `sldh_drive_${Date.now().toString().slice(-4)}.xlsx`
-        );
-        onUploadSnapshotSuccess(newSnap);
-        setSyncMessage(
-          `Đã đồng bộ thành công ${newSnap.detailRows.length} dòng số liệu (Ngày số liệu: ${newSnap.reportDate}) từ đường dẫn Google Drive.`
-        );
-      } else {
-        await handleReloadAttached3011File();
-      }
+      const nextConfig = buildCurrentFormConfig();
+      onUpdateDriveSyncConfig(nextConfig);
+      const snap = await onSyncFromDrive(nextConfig);
+      setSyncMessage(
+        `Đã tải tự động tệp "${snap.fileName}" (Ngày số liệu: ${snap.reportDate}, ${snap.detailRows.length} dòng) từ thư mục ${nextConfig.driveFolderPath} trên Google Drive và cập nhật vào bảng báo cáo.`
+      );
     } catch (err: unknown) {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Không thể kết nối đường dẫn. Vui lòng sử dụng tính năng Chọn tệp Excel trực tiếp.';
+          : 'Không thể kết nối Google Apps Script. Vui lòng kiểm tra lại cấu hình.';
       setSyncError(msg);
     } finally {
       setIsSyncing(false);
     }
-  };
-
-  const handleSaveSchedule = (e: React.FormEvent) => {
-    e.preventDefault();
-    onUpdateSyncSettings(localAuto, localTime, localPath);
-    setSyncMessage(
-      `Đã lưu lịch đồng bộ tự động hàng ngày lúc ${localTime} từ thư mục "${localPath}".`
-    );
   };
 
   return (
@@ -166,7 +173,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                 Tích hợp file số liệu điều hành hàng ngày &amp; định kỳ
               </span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono">SOLIEU</span>
+              <span className="font-mono">{driveSyncConfig.driveFolderPath}</span>
               <span aria-hidden="true">·</span>
               <span>Hệ thống số liệu điều hành</span>
             </div>
@@ -186,7 +193,8 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             <button
               type="button"
               onClick={handleReloadAttached3011File}
-              className="px-3.5 py-2 text-xs font-medium text-neutral-800 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+              disabled={busy}
+              className="px-3.5 py-2 text-xs font-medium text-neutral-800 bg-neutral-100 hover:bg-neutral-200 disabled:opacity-60 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5 text-[#0E7C47]" />
               <span>Đồng bộ 5 file đính kèm (T7 · T8 · T9 · T10 · T11)</span>
@@ -209,7 +217,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Option 1: Direct Excel File Upload */}
-          <div className="lg:col-span-6 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-6 flex flex-col justify-between space-y-5">
+          <div className="lg:col-span-5 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-6 flex flex-col justify-between space-y-5">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs text-neutral-500">
                 <span className="font-semibold text-[#A61C3C]">
@@ -238,12 +246,12 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={isSyncing}
-                className="w-full py-3.5 px-4 bg-[#A61C3C] hover:bg-[#8C1531] text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                disabled={busy}
+                className="w-full py-3.5 px-4 bg-[#A61C3C] hover:bg-[#8C1531] disabled:opacity-60 text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>
-                  {isSyncing
+                  {busy
                     ? 'Đang trích xuất số liệu...'
                     : 'Chọn tệp Excel SLDH hàng ngày'}
                 </span>
@@ -251,89 +259,119 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             </div>
           </div>
 
-          {/* Option 2: Automated Daily Schedule & Drive Shared URL */}
-          <div className="lg:col-span-6 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-6 flex flex-col justify-between space-y-4">
-            <form onSubmit={handleSaveSchedule} className="space-y-3">
-              <div className="flex items-center justify-between text-xs text-neutral-500">
+          {/* Option 2: Automated Google Drive Sync via Apps Script Web App */}
+          <div className="lg:col-span-7 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-6 flex flex-col justify-between space-y-4">
+            <form onSubmit={handleSaveSchedule} className="space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
                 <span className="font-semibold text-[#0E7C47]">
-                  Phương thức 02 · Thư mục SOLIEU
+                  Phương thức 02 · Kết nối tự động Google Drive (Apps Script)
                 </span>
+                {driveSyncConfig.lastSyncedFileName && (
+                  <span className="font-mono text-[11px] text-[#0E7C47]">
+                    Đã nạp: {driveSyncConfig.lastSyncedFileName} ({driveSyncConfig.lastSyncAt})
+                  </span>
+                )}
               </div>
               <h3 className="text-base font-bold text-neutral-900">
-                Cấu hình lịch đồng bộ &amp; đường dẫn thư mục SOLIEU
+                Đồng bộ tự động tệp SLDH mới nhất từ thư mục SOLIEU
               </h3>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="sm:col-span-2">
-                  <label className="block text-neutral-600 mb-1">
-                    Đường dẫn thư mục Drive SOLIEU
-                  </label>
-                  <input
-                    type="text"
-                    value={localPath}
-                    onChange={(e) => setLocalPath(e.target.value)}
-                    className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
-                  />
-                </div>
+              <div className="space-y-3 text-xs">
                 <div>
-                  <label className="block text-neutral-600 mb-1">Giờ đồng bộ hàng ngày</label>
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-3.5 h-3.5 text-neutral-400" />
+                  <label className="block text-neutral-600 mb-1">
+                    Đường dẫn Google Apps Script Web App
+                  </label>
+                  <div className="relative">
+                    <Link2 className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
-                      type="time"
-                      value={localTime}
-                      onChange={(e) => setLocalTime(e.target.value)}
-                      className="w-full px-2.5 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                      type="url"
+                      value={scriptUrl}
+                      onChange={(e) => setScriptUrl(e.target.value)}
+                      placeholder="https://script.google.com/macros/s/.../exec"
+                      className="w-full pl-8 pr-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
                     />
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center justify-between pt-1">
-                <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={localAuto}
-                    onChange={(e) => setLocalAuto(e.target.checked)}
-                    className="accent-[#A61C3C]"
-                  />
-                  <span>Tự động nạp file mới nhất trong thư mục SOLIEU mỗi ngày</span>
-                </label>
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 text-xs font-medium text-neutral-800 bg-white border border-neutral-300 hover:bg-neutral-100 rounded-lg cursor-pointer"
-                >
-                  Lưu cấu hình
-                </button>
-              </div>
-            </form>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                  <div className="sm:col-span-6">
+                    <label className="block text-neutral-600 mb-1">
+                      Mã bí mật (<span className="font-mono">API_TOKEN</span> trong Apps Script)
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type={showToken ? 'text' : 'password'}
+                        value={apiToken}
+                        onChange={(e) => setApiToken(e.target.value)}
+                        placeholder="Nhập API_TOKEN đã đặt trong script..."
+                        className="w-full pl-8 pr-9 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowToken(!showToken)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                        aria-label="Hiện hoặc ẩn mã bí mật"
+                      >
+                        {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
 
-            <form
-              onSubmit={handleFetchFromSharedLink}
-              className="pt-3 border-t border-neutral-200 space-y-2"
-            >
-              <label className="block text-xs text-neutral-600">
-                Hoặc dán liên kết Google Sheet / File Excel chia sẻ từ thư mục SOLIEU:
-              </label>
-              <div className="flex gap-2">
-                <div className="relative flex-1">
-                  <Link2 className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={sharedSheetUrl}
-                    onChange={(e) => setSharedSheetUrl(e.target.value)}
-                    placeholder="https://docs.google.com/spreadsheets/d/..."
-                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-neutral-300 rounded-lg font-mono"
-                  />
+                  <div className="sm:col-span-3">
+                    <label className="block text-neutral-600 mb-1">Thư mục Drive</label>
+                    <input
+                      type="text"
+                      value={localPath}
+                      onChange={(e) => setLocalPath(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3">
+                    <label className="block text-neutral-600 mb-1">Giờ tự đồng bộ</label>
+                    <div className="flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                      <input
+                        type="time"
+                        value={localTime}
+                        onChange={(e) => setLocalTime(e.target.value)}
+                        className="w-full px-2 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <button
-                  type="submit"
-                  disabled={isSyncing}
-                  className="px-3.5 py-1.5 text-xs font-medium text-white bg-[#0E7C47] hover:bg-[#0B6338] rounded-lg flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                  <span>Đồng bộ ngay</span>
-                </button>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={localAuto}
+                      onChange={(e) => setLocalAuto(e.target.checked)}
+                      className="accent-[#A61C3C]"
+                    />
+                    <span>Tự động tải file mới nhất khi mở web và theo giờ hàng ngày</span>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-neutral-200">
+                  <button
+                    type="button"
+                    onClick={handleSyncDriveNow}
+                    disabled={busy}
+                    className="flex-1 min-w-[200px] py-2.5 px-4 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
+                    <span>{busy ? 'Đang tải từ Google Drive...' : 'Đồng bộ từ Drive ngay'}</span>
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="px-4 py-2.5 text-xs font-medium text-neutral-800 bg-white border border-neutral-300 hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+                  >
+                    Lưu cấu hình
+                  </button>
+                </div>
               </div>
             </form>
           </div>

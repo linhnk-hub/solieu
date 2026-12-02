@@ -738,6 +738,7 @@ export const parseDailySldhExcelBuffer = (
   // 1. Extract date from title row (e.g. "SỐ LIỆU ĐIỀU HÀNH NGÀY 30/11/2026")
   let titleLine = 'SỐ LIỆU ĐIỀU HÀNH NGÀY 30/11/2026';
   let reportDate = '30/11/2026';
+  let foundDateInSheet = false;
   let fxLine = 'Tỉ giá: USD= 25840';
 
   for (let i = 0; i < Math.min(8, rowsFormatted.length); i++) {
@@ -751,6 +752,7 @@ export const parseDailySldhExcelBuffer = (
       const dateMatch = joined.match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
       if (dateMatch) {
         reportDate = dateMatch[1];
+        foundDateInSheet = true;
       }
     }
     if (joined.toLowerCase().includes('tỉ giá') || joined.toLowerCase().includes('usd=')) {
@@ -758,13 +760,15 @@ export const parseDailySldhExcelBuffer = (
     }
   }
 
-  // Fallback extract date from filename like sldh301126
+  // Fallback extract date from filename like sldh301126, sldh3011026, or sldh30112026
   const fnMatch = fileName.match(/(\d{2})(\d{2})(\d{2,4})/);
-  if (reportDate === '30/11/2026' && fnMatch) {
+  if (!foundDateInSheet && fnMatch) {
     const dd = fnMatch[1];
     const mm = fnMatch[2];
-    const yy = fnMatch[3].length === 2 ? `20${fnMatch[3]}` : fnMatch[3];
-    reportDate = `${dd}/${mm}/${yy}`;
+    const yearRaw = fnMatch[3];
+    const yyyy =
+      yearRaw.length === 4 ? yearRaw : `20${yearRaw.slice(-2)}`;
+    reportDate = `${dd}/${mm}/${yyyy}`;
   }
 
   // 2. Locate header row containing Code, Chỉ Tiêu, Khánh Sơn
