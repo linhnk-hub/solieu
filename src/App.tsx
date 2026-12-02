@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calendar, Lock } from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import {
   buildTomTatFromDetailRows,
   DailySldhSnapshot,
@@ -16,7 +16,6 @@ import {
   LocalSecurityConfig,
   lockSessionNow,
   markSessionUnlocked,
-  saveLocalSecurityConfig,
 } from './utils/securityCrypto';
 import {
   DriveSyncConfig,
@@ -31,12 +30,13 @@ import { DetailedOperationsTable } from './components/DetailedOperationsTable';
 import { FinancialPlanningAdvisory } from './components/FinancialPlanningAdvisory';
 import { SolieuSyncCenter } from './components/SolieuSyncCenter';
 import { AuthGateScreen } from './components/AuthGateScreen';
-import { SecuritySettingsPanel } from './components/SecuritySettingsPanel';
 
-type ActiveTab = 'TOMTAT' | 'CHITIET' | 'PLANNING' | 'SOLIEU_SYNC' | 'SETTINGS';
+type ActiveTab = 'TOMTAT' | 'CHITIET' | 'PLANNING' | 'SOLIEU_SYNC';
+
+const IDLE_LOCK_TIMEOUT_MS = 60 * 1000; // 1 minute without interaction
 
 export default function App() {
-  const [securityConfig, setSecurityConfig] = useState<LocalSecurityConfig>(() =>
+  const [securityConfig] = useState<LocalSecurityConfig>(() =>
     loadLocalSecurityConfig()
   );
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() =>
@@ -76,47 +76,62 @@ export default function App() {
   const authRequired = hasActiveAuthRequirement(securityConfig);
 
   useEffect(() => {
-    if (!authRequired || !isUnlocked || securityConfig.autoLockMinutes <= 0) {
+    if (!authRequired || !isUnlocked) {
       return;
     }
 
+    lastActivityRef.current = Date.now();
     let lastSavedTouch = Date.now();
+
+    const triggerLock = () => {
+      lockSessionNow();
+      setIsUnlocked(false);
+    };
+
     const recordActivity = () => {
       const now = Date.now();
       lastActivityRef.current = now;
-      if (now - lastSavedTouch > 15000) {
+      if (now - lastSavedTouch > 5000) {
         lastSavedTouch = now;
         markSessionUnlocked();
       }
     };
 
-    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll'];
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (Date.now() - lastActivityRef.current >= IDLE_LOCK_TIMEOUT_MS) {
+          triggerLock();
+        }
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'pointermove',
+      'mousedown',
+      'pointerdown',
+      'click',
+      'keydown',
+      'wheel',
+      'scroll',
+      'touchstart',
+    ];
     events.forEach((evt) => window.addEventListener(evt, recordActivity, { passive: true }));
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     const intervalId = window.setInterval(() => {
       const idleMs = Date.now() - lastActivityRef.current;
-      if (idleMs >= securityConfig.autoLockMinutes * 60 * 1000) {
-        lockSessionNow();
-        setIsUnlocked(false);
+      if (idleMs >= IDLE_LOCK_TIMEOUT_MS) {
+        triggerLock();
       }
-    }, 15000);
+    }, 2000);
 
     return () => {
       events.forEach((evt) => window.removeEventListener(evt, recordActivity));
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.clearInterval(intervalId);
     };
-  }, [authRequired, isUnlocked, securityConfig.autoLockMinutes]);
-
-  const handleUpdateSecurityConfig = (nextConfig: LocalSecurityConfig) => {
-    saveLocalSecurityConfig(nextConfig);
-    setSecurityConfig(nextConfig);
-    if (hasActiveAuthRequirement(nextConfig) && isUnlocked) {
-      lastActivityRef.current = Date.now();
-      markSessionUnlocked();
-    } else if (!hasActiveAuthRequirement(nextConfig)) {
-      setIsUnlocked(true);
-    }
-  };
+  }, [authRequired, isUnlocked]);
 
   const handleUnlockSuccess = () => {
     lastActivityRef.current = Date.now();
@@ -210,11 +225,6 @@ export default function App() {
   const handleUpdateDriveSyncConfig = (nextConfig: DriveSyncConfig) => {
     saveDriveSyncConfig(nextConfig);
     setDriveSyncConfig(nextConfig);
-  };
-
-  const handleLockNow = () => {
-    lockSessionNow();
-    setIsUnlocked(false);
   };
 
   if (authRequired && !isUnlocked) {
@@ -350,20 +360,6 @@ export default function App() {
             >
               Dữ liệu
             </a>
-            <a
-              href="#caidat"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab('SETTINGS');
-              }}
-              className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                activeTab === 'SETTINGS'
-                  ? 'border-white text-white font-semibold'
-                  : 'border-transparent hover:text-white hover:border-white/50'
-              }`}
-            >
-              Cài đặt
-            </a>
           </nav>
 
           <div className="flex items-center shrink-0">
@@ -412,19 +408,8 @@ export default function App() {
               onClick={() => setActiveTab('SOLIEU_SYNC')}
               className="px-2.5 py-1 text-xs font-medium text-[#A61C3C] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Nạp file SLDH mới
+              Lấy số liệu
             </button>
-            {authRequired && (
-              <button
-                type="button"
-                onClick={handleLockNow}
-                className="px-2.5 py-1 text-xs font-medium text-neutral-700 hover:text-[#A61C3C] border border-neutral-300 rounded-md flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
-                title="Khóa màn hình và yêu cầu đăng nhập lại"
-              >
-                <Lock className="w-3 h-3" />
-                <span>Khóa</span>
-              </button>
-            )}
           </div>
         </div>
       </div>
@@ -471,14 +456,6 @@ export default function App() {
             onUpdateDriveSyncConfig={handleUpdateDriveSyncConfig}
             onSyncFromDrive={handleSyncFromDrive}
             onExportTwoSheetExcel={handleExportExcel}
-          />
-        )}
-
-        {activeTab === 'SETTINGS' && (
-          <SecuritySettingsPanel
-            config={securityConfig}
-            onUpdateConfig={handleUpdateSecurityConfig}
-            onLockNow={handleLockNow}
           />
         )}
       </main>

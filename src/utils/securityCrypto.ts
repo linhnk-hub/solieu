@@ -44,7 +44,7 @@ export const loadLocalSecurityConfig = (): LocalSecurityConfig => {
       const parsed = JSON.parse(raw) as Partial<LocalSecurityConfig>;
       return {
         requireLoginOnEntry: true,
-        autoLockMinutes: typeof parsed.autoLockMinutes === 'number' ? parsed.autoLockMinutes : 15,
+        autoLockMinutes: 1,
         passwordSaltHex: null,
         passwordHashHex: null,
         passkeys: Array.isArray(parsed.passkeys) ? parsed.passkeys : [],
@@ -57,7 +57,7 @@ export const loadLocalSecurityConfig = (): LocalSecurityConfig => {
   }
   return {
     requireLoginOnEntry: true,
-    autoLockMinutes: 15,
+    autoLockMinutes: 1,
     passwordSaltHex: null,
     passwordHashHex: null,
     passkeys: [],
@@ -387,7 +387,7 @@ export const checkSessionStillUnlocked = (cfg: LocalSecurityConfig): boolean => 
       return false;
     }
     const elapsedMs = Date.now() - parsed.unlockedAt;
-    return elapsedMs < cfg.autoLockMinutes * 60 * 1000;
+    return elapsedMs < 60 * 1000;
   } catch {
     return false;
   }

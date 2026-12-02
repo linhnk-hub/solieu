@@ -65,14 +65,11 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
   const rThuDichVu = getRow(11);
   const rCltcSauTldp = getRow(12);
   const rHeSoLuong = getRow(13);
+  const rKhTienGui = getRow(14);
+  const rKhTienVay = getRow(17);
 
   const nplBalance = getDetailVal('50000', 179);
   const g2Balance = getDetailVal('36000', 779);
-  const tcTruocTldp = getDetailVal('83000', 12729);
-  const tcTruocDiffYoY = getDetailVal('83002', -236);
-  const tcTruocPctYoY = getDetailVal('83003', -1.82);
-  const tcTruocPlanYear = getDetailVal('830031', 18000);
-  const tcTruocPctPlanYear = getDetailVal('830033', 70.72);
   const xlrrGoc = getDetailVal('60007', 35);
   const xlrrLai = getDetailVal('60008', 2);
 
@@ -151,7 +148,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
         </div>
       </section>
 
-      {/* 7 Key Executive Indicators */}
+      {/* 8 Key Executive Indicators */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {/* 1. Nguồn vốn */}
         <div
@@ -163,7 +160,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs text-neutral-500">
               <span className="font-medium text-neutral-700">01. Nguồn vốn</span>
-              <span className="font-mono">Code 10100</span>
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-bold font-mono tabular-nums text-neutral-900">
@@ -206,7 +202,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs text-neutral-500">
               <span className="font-medium text-neutral-700">02. Dư nợ</span>
-              <span className="font-mono">Code 20000</span>
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-bold font-mono tabular-nums text-neutral-900">
@@ -249,7 +244,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs text-neutral-500">
               <span className="font-medium text-neutral-700">03. Tỷ lệ nợ xấu</span>
-              <span className="font-mono">Code 51000</span>
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-bold font-mono tabular-nums text-[#0E7C47]">
@@ -290,7 +284,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs text-neutral-500">
               <span className="font-medium text-neutral-700">04. Thu dịch vụ</span>
-              <span className="font-mono">Code 80000</span>
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-bold font-mono tabular-nums text-neutral-900">
@@ -323,45 +316,39 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
           </div>
         </div>
 
-        {/* 5. Tài chính */}
+        {/* 5. Trích lập dự phòng */}
         <div
-          onClick={() => onJumpToDetailCode('83000')}
+          onClick={() => onJumpToDetailCode('51005')}
           role="button"
           tabIndex={0}
           className="bg-white border border-neutral-200 hover:border-[#A61C3C]/60 rounded-xl p-5 flex flex-col justify-between transition-colors cursor-pointer"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs text-neutral-500">
-              <span className="font-medium text-neutral-700">05. Tài chính</span>
-              <span className="font-mono">Code 83000</span>
+              <span className="font-medium text-neutral-700">05. Trích lập dự phòng</span>
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-bold font-mono tabular-nums text-neutral-900">
-                {formatSldhNumber(tcTruocTldp)}
+                {formatSldhNumber(rDprr?.ngayHomNay)}
               </span>
               <span className="text-xs text-neutral-500">trđ</span>
             </div>
-            <div className="flex items-center gap-1.5 text-xs">
-              {tcTruocDiffYoY >= 0 ? (
-                <ArrowUpRight className="w-3.5 h-3.5 text-[#0E7C47] shrink-0" />
-              ) : (
-                <ArrowDownRight className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
-              )}
+            <div className="flex items-center gap-1.5 text-xs text-neutral-600">
               <span className="font-mono tabular-nums">
-                {renderDelta(tcTruocDiffYoY)} trđ CK
+                TH năm trước: <strong className="text-neutral-900">{formatSldhNumber(rDprr?.thNamTruoc)} trđ</strong>
               </span>
               <span aria-hidden="true" className="text-neutral-300">
                 ·
               </span>
               <span className="font-mono tabular-nums">
-                {renderDelta(tcTruocPctYoY, true)}
+                KH tháng: <strong className="text-neutral-900">{formatSldhNumber(rDprr?.khThangNay)} trđ</strong>
               </span>
             </div>
           </div>
           <div className="mt-4 pt-3 border-t border-neutral-100 text-xs text-neutral-500 flex items-center justify-between">
-            <span>KH năm: {formatSldhNumber(tcTruocPlanYear)} trđ</span>
+            <span>KH năm: {formatSldhNumber(rDprr?.khNamNay)} trđ</span>
             <span className="font-mono font-semibold text-neutral-900 tabular-nums">
-              {formatSldhNumber(tcTruocPctPlanYear, 2, true)} KH
+              {formatSldhNumber(rDprr?.soKeHoachNamPct, 2, true)} KH
             </span>
           </div>
         </div>
@@ -376,7 +363,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs text-neutral-500">
               <span className="font-medium text-neutral-700">06. Thu nợ XLRR</span>
-              <span className="font-mono">Code 60000</span>
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-bold font-mono tabular-nums text-neutral-900">
@@ -409,14 +395,13 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
           onClick={() => onJumpToDetailCode('83004')}
           role="button"
           tabIndex={0}
-          className="bg-white border border-neutral-200 hover:border-[#A61C3C]/60 rounded-xl p-5 flex flex-col justify-between transition-colors cursor-pointer sm:col-span-2 lg:col-span-1 xl:col-span-2"
+          className="bg-white border border-neutral-200 hover:border-[#A61C3C]/60 rounded-xl p-5 flex flex-col justify-between transition-colors cursor-pointer"
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs text-neutral-500 gap-2">
               <span className="font-medium text-neutral-700">
                 07. Chênh lệch tài chính sau trích lập dự phòng
               </span>
-              <span className="font-mono shrink-0">Code 83004</span>
             </div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-2xl font-bold font-mono tabular-nums text-neutral-900">
@@ -425,12 +410,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
               <span className="text-xs text-neutral-500">trđ</span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-600">
-              <span className="font-mono tabular-nums">
-                Trích lập DPRR: <strong className="text-neutral-900">{formatSldhNumber(rDprr?.ngayHomNay)} trđ</strong>
-              </span>
-              <span aria-hidden="true" className="text-neutral-300">
-                ·
-              </span>
               <span className="font-mono tabular-nums">
                 Hệ số lương: <strong className="text-[#0E7C47]">{formatSldhNumber(rHeSoLuong?.ngayHomNay, 2)}</strong>
               </span>
@@ -443,6 +422,55 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
             </span>
           </div>
         </div>
+
+        {/* 8. Số liệu khách hàng */}
+        <div className="bg-white border border-neutral-200 hover:border-[#A61C3C]/60 rounded-xl p-5 flex flex-col justify-between transition-colors">
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between text-xs text-neutral-500">
+              <span className="font-medium text-neutral-700">08. Số liệu khách hàng</span>
+            </div>
+            <div className="space-y-2">
+              <div
+                onClick={() => onJumpToDetailCode('10200')}
+                role="button"
+                tabIndex={0}
+                className="flex items-center justify-between text-xs hover:text-[#A61C3C] cursor-pointer"
+              >
+                <span className="text-neutral-600">KH tiền gửi</span>
+                <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
+                  <strong className="text-base text-neutral-900">
+                    {formatSldhNumber(rKhTienGui?.ngayHomNay)}
+                  </strong>
+                  <span className="text-[11px]">
+                    ({renderDelta(rKhTienGui?.soDauNamAbs ?? 0)} ĐN)
+                  </span>
+                </div>
+              </div>
+              <div
+                onClick={() => onJumpToDetailCode('26000')}
+                role="button"
+                tabIndex={0}
+                className="flex items-center justify-between text-xs hover:text-[#A61C3C] cursor-pointer"
+              >
+                <span className="text-neutral-600">KH tiền vay</span>
+                <div className="flex items-baseline gap-1.5 font-mono tabular-nums">
+                  <strong className="text-base text-neutral-900">
+                    {formatSldhNumber(rKhTienVay?.ngayHomNay)}
+                  </strong>
+                  <span className="text-[11px]">
+                    ({renderDelta(rKhTienVay?.soDauNamAbs ?? 0)} ĐN)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-neutral-100 text-xs text-neutral-500 flex items-center justify-between">
+            <span>KH năm (TG / TV)</span>
+            <span className="font-mono font-semibold text-[#0E7C47] tabular-nums">
+              {formatSldhNumber(rKhTienGui?.soKeHoachNamPct, 1, true)} / {formatSldhNumber(rKhTienVay?.soKeHoachNamPct, 1, true)}
+            </span>
+          </div>
+        </div>
       </section>
 
       {/* Main Sheet "tomtat" Section matching Form Mẫu Số Liệu Điều Hành */}
@@ -450,7 +478,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
         <div className="p-6 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xs text-neutral-500">
-              <span className="font-semibold text-[#A61C3C]">Sheet 01: tomtat</span>
+              <span className="font-semibold text-[#A61C3C]">Tổng quan</span>
               <span aria-hidden="true">·</span>
               <span>Đơn vị tính: Triệu đồng, %, Khách hàng</span>
             </div>
