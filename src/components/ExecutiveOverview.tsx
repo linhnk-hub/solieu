@@ -163,7 +163,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
         {/* Right visual slot */}
         <div className="lg:col-span-4 relative min-h-[210px] bg-[#8C1531] overflow-hidden flex flex-col justify-end">
           <img
-            src="/src/assets/images/hero_agribank_tower_1796202729987.jpg"
+            src={`${import.meta.env.BASE_URL}src/assets/images/hero_agribank_tower_1796202729987.jpg`}
             alt="Agribank Chi nhánh Khánh Sơn"
             referrerPolicy="no-referrer"
             className="absolute inset-0 w-full h-full object-cover"
@@ -175,7 +175,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
           <div className="relative z-10 p-6 text-white space-y-3">
             <div className="flex items-center gap-3">
               <img
-                src="/src/assets/images/avatar_branch_director_1796202734466.jpg"
+                src={`${import.meta.env.BASE_URL}src/assets/images/avatar_branch_director_1796202734466.jpg`}
                 alt="Ban Giám đốc Agribank Khánh Sơn"
                 referrerPolicy="no-referrer"
                 className="w-11 h-11 rounded-full object-cover border border-white/30 shrink-0"

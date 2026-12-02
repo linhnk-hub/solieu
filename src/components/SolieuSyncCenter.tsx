@@ -79,7 +79,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     setSyncMessage(null);
     setIsSyncing(true);
     try {
-      const res = await fetch('/assets/aistudio/sldh301126_7045e705');
+      const res = await fetch(`${import.meta.env.BASE_URL}assets/aistudio/sldh301126_7045e705`);
       if (!res.ok) {
         throw new Error('Không thể tải tệp đính kèm gốc.');
       }
