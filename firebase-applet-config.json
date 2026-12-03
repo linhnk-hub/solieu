@@ -3,7 +3,7 @@
   "appId": "1:248504943899:web:45350f6d1e5f48367dffbe",
   "apiKey": "AIzaSyBTcSfWLjnLpOl_6x4SLAs4jtUH3Z5Yqlw",
   "authDomain": "solieudh.firebaseapp.com",
-  "firestoreDatabaseId": "",
+  "firestoreDatabaseId": "solieu",
   "storageBucket": "solieudh.firebasestorage.app",
   "messagingSenderId": "248504943899"
 }

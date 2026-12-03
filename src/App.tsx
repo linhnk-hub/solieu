@@ -92,10 +92,10 @@ const formatFirestoreWarning = (err: unknown): string => {
   }
   const lower = extracted.toLowerCase();
   if (lower.includes('missing or insufficient permissions') || lower.includes('permission-denied')) {
-    return 'Chưa có quyền ghi/đọc Firestore trên project "solieudh". Hãy vào Firebase Console → Firestore Database → Rules, dán nội dung file firestore.rules và bấm Publish.';
+    return 'Chưa có quyền ghi/đọc Firestore trên database "solieu" (project "solieudh"). Hãy vào Firebase Console → Firestore Database → chọn database "solieu" → tab Rules (hoặc Security), dán nội dung file firestore.rules và bấm Publish.';
   }
   if (lower.includes('not-found') || lower.includes('does not exist') || lower.includes('client is offline')) {
-    return 'Không kết nối được cơ sở dữ liệu Firestore trên project "solieudh". Hãy kiểm tra bạn đã tạo database "(default)" trên Firestore chưa (hoặc gửi tên database bạn đã tạo).';
+    return 'Không kết nối được cơ sở dữ liệu Firestore "solieu" trên project "solieudh". Hãy kiểm tra database "solieu" (Standard edition) và kết nối mạng.';
   }
   return `Lỗi đồng bộ Firestore: ${extracted}`;
 };
