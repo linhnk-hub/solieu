@@ -3,6 +3,7 @@ import type { Alignment, Content, TableCell, TDocumentDefinitions } from 'pdfmak
 import * as pdfMakeNs from 'pdfmake/build/pdfmake';
 import * as robotoFontNs from 'pdfmake/build/fonts/Roboto';
 import type { RawSldhDetailRow } from '../data/khanhSonSldhData';
+import type { KhanhSonDirective } from '../components/FinancialPlanningAdvisory';
 import {
   DailySldhSnapshot,
   formatSldhNumber,
@@ -40,6 +41,17 @@ export const buildSolieuFileName = (reportDate: string, ext: 'xlsx' | 'pdf'): st
   }
   const digits = reportDate.replace(/\D/g, '');
   return `solieu_${digits || 'baocao'}.${ext}`;
+};
+
+export const isMonthEndReportDate = (reportDate: string): boolean => {
+  const match = reportDate.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (!match) return false;
+  const dd = Number(match[1]);
+  const mm = Number(match[2]);
+  const yyyy = Number(match[3]);
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return false;
+  const lastDayOfMonth = new Date(yyyy, mm, 0).getDate();
+  return dd === lastDayOfMonth;
 };
 
 const getExpectedYearProgressPct = (reportDate: string): number => {
@@ -927,8 +939,504 @@ const PDF_COLORS = {
   textSecondary: '#4B5563',
   textMuted: '#6B7280',
   green: '#166534',
+  amber: '#D97706',
   red: '#DC2626',
   white: '#FFFFFF',
+};
+
+const LEGACY_ASSIGNED_UNITS_PDF = new Set([
+  'Bộ phận Kế hoạch Nguồn vốn & Giao dịch viên (11 CBNV)',
+  'Tổ Tín dụng (04 CBTD)',
+  'Phòng Kế toán Ngân quỹ & Tổ Tín dụng',
+  '04 CBTD phụ trách địa bàn xã/thị trấn',
+]);
+
+const LEGACY_DEADLINES_PDF = new Set([
+  '25/12/2026',
+  '24/12/2026',
+  '31/12/2026',
+  '28/12/2026',
+]);
+
+const getDetailRowByCode = (snapshot: DailySldhSnapshot, code: string) => {
+  const clean = code.replace(/^0+/, '') || code;
+  return snapshot.detailRows.find(
+    (r) => r.code === code || (r.code.replace(/^0+/, '') || r.code) === clean
+  );
+};
+
+const buildPdfPlanningContent = (
+  snapshot: DailySldhSnapshot,
+  directives: KhanhSonDirective[],
+  makeBannerBlock: (title: string) => Content
+): Content[] => {
+  const getRow = (stt: number) => snapshot.tomTatRows.find((r) => r.stt === stt);
+
+  // Section 01: Early Warning Indicators (dynamic from snapshot)
+  const dcvnbDiff = getDetailVal(snapshot, '93102', getDetailVal(snapshot, '000008', 0));
+  const dcvnbActual = getDetailVal(snapshot, '93100', 0);
+  const dcvnbLimit = getDetailVal(snapshot, '93101', 0);
+  const dcvnbViolationDays = Math.round(getDetailVal(snapshot, '0000081', 0));
+  const dcvnbIsWarning = dcvnbDiff < 0;
+
+  const bdsOverQuarter = getDetailVal(snapshot, '000006', 0);
+  const bdsKhcnBal = getDetailVal(snapshot, '353339', getRow(5)?.ngayHomNay ?? 0);
+  const bdsKhcnPlanQ = Math.max(0, bdsKhcnBal - bdsOverQuarter);
+  const bdsSuaChua = getDetailVal(snapshot, '3533514', 0);
+  const bdsMuaNha = getDetailVal(snapshot, '3533515', 0);
+  const bdsIsWarning = bdsOverQuarter > 0;
+
+  const noNhom2PhatSinh = getDetailVal(snapshot, '000002', 0);
+  const noXauPhatSinh = getDetailVal(snapshot, '000003', 0);
+  const totalNoPhatSinh = Math.max(0, noNhom2PhatSinh) + Math.max(0, noXauPhatSinh);
+  const noPhatSinhWarning = totalNoPhatSinh > 0;
+
+  const casaPct = getDetailVal(snapshot, '11100', 0);
+  const casaRow = getDetailRowByCode(snapshot, '11100');
+  const casaProvinceText = casaRow?.toanTinhText
+    ? casaRow.toanTinhText.replace('.', ',')
+    : '16,84%';
+  const vhdKkh = getDetailVal(snapshot, '11000', 0);
+
+  const buildAlertCardCell = (
+    label: string,
+    statusText: string,
+    statusColor: string,
+    bigValue: string,
+    description: string
+  ): TableCell => ({
+    stack: [
+      {
+        columns: [
+          { text: label, fontSize: 6.8, color: PDF_COLORS.textSecondary, width: '*' },
+          { text: statusText, fontSize: 6.5, bold: true, color: statusColor, alignment: 'right', width: 'auto' },
+        ],
+        margin: [0, 0, 0, 1.5],
+      },
+      { text: bigValue, fontSize: 9.5, bold: true, color: statusColor, margin: [0, 0, 0, 2] },
+      {
+        text: description,
+        fontSize: 6.3,
+        color: PDF_COLORS.textSecondary,
+        alignment: 'justify',
+        lineHeight: 1.15,
+      },
+    ],
+    fillColor: PDF_COLORS.surfaceGray,
+  });
+
+  const earlyWarningTable: Content = {
+    table: {
+      widths: ['*', '*', '*', '*'],
+      body: [
+        [
+          buildAlertCardCell(
+            'Hạn mức ĐCVNB VNĐ',
+            dcvnbIsWarning ? 'Cần lưu ý' : 'Đảm bảo HM',
+            dcvnbIsWarning ? PDF_COLORS.red : PDF_COLORS.green,
+            `${dcvnbDiff > 0 ? '+' : ''}${formatSldhNumber(dcvnbDiff)} triệu đ`,
+            `Thực hiện ĐCVNB VNĐ đạt ${formatSldhNumber(dcvnbActual)} trđ / Hạn mức giao ${formatSldhNumber(dcvnbLimit)} trđ (Số ngày vi phạm liên tiếp: ${dcvnbViolationDays} ngày).`
+          ),
+          buildAlertCardCell(
+            'Dư nợ BĐS KHCN',
+            bdsIsWarning ? 'Vượt KH Quý' : 'Trong KH Quý',
+            bdsIsWarning ? PDF_COLORS.amber : PDF_COLORS.green,
+            `${bdsOverQuarter > 0 ? '+' : ''}${formatSldhNumber(bdsOverQuarter)} triệu đ`,
+            `Dư nợ BĐS KHCN hiện tại ${formatSldhNumber(bdsKhcnBal)} trđ${bdsKhcnPlanQ > 0 ? ` so với KH Quý ${formatSldhNumber(bdsKhcnPlanQ)} trđ` : ''} (Sửa chữa nhà: ${formatSldhNumber(bdsSuaChua)} trđ · Mua nhà đất: ${formatSldhNumber(bdsMuaNha)} trđ).`
+          ),
+          buildAlertCardCell(
+            'Nợ phát sinh',
+            noPhatSinhWarning ? 'Cần lưu ý' : 'An toàn',
+            noPhatSinhWarning ? PDF_COLORS.red : PDF_COLORS.green,
+            `${formatSldhNumber(totalNoPhatSinh)} triệu đ`,
+            noPhatSinhWarning
+              ? `Phát sinh tăng mới nợ nhóm 2 (${formatSldhNumber(noNhom2PhatSinh)} trđ) và nợ xấu (${formatSldhNumber(noXauPhatSinh)} trđ) từ 500 triệu đồng trở lên.`
+              : 'Không phát sinh nợ nhóm 2 hoặc nợ xấu tăng mới từ 500 triệu đồng trở lên trong kỳ báo cáo.'
+          ),
+          buildAlertCardCell(
+            'Tỷ lệ CASA',
+            'Top 1 Toàn Tỉnh',
+            PDF_COLORS.green,
+            formatSldhNumber(casaPct, 2, true),
+            `VHĐ không kỳ hạn đạt ${formatSldhNumber(vhdKkh)} trđ (so với bình quân Toàn Tỉnh ${casaProvinceText}), giúp tối ưu chi phí vốn đầu vào.`
+          ),
+        ],
+      ],
+    },
+    layout: {
+      hLineWidth: () => 0.5,
+      vLineWidth: () => 0.5,
+      hLineColor: () => PDF_COLORS.borderLight,
+      vLineColor: () => PDF_COLORS.borderLight,
+      paddingLeft: () => 5,
+      paddingRight: () => 5,
+      paddingTop: () => 4,
+      paddingBottom: () => 4,
+    },
+    margin: [0, 0, 0, 5],
+  };
+
+  // Section 02: 8-KPI Plan & Quota Table (matching FinancialPlanningAdvisory defaults: KH năm, 23 workdays)
+  const workDaysLeft = 23;
+  const staffCount = Math.max(1, Math.round(getDetailVal(snapshot, '93203', 11)) || 11);
+  const cbtdCount = Math.max(1, Math.round(getDetailVal(snapshot, '93204', 4)) || 4);
+
+  const nvCurrent = getRow(1)?.ngayHomNay ?? 0;
+  const nvPlan = getRow(1)?.khNamNay ?? 0;
+  const dnCurrent = getRow(3)?.ngayHomNay ?? 0;
+  const dnPlan = getRow(3)?.khNamNay ?? 0;
+  const nxlCurrent = getRow(7)?.ngayHomNay ?? 0;
+  const nxlPlan = getRow(7)?.khNamNay ?? 0.3;
+  const nplBalance = getDetailVal(snapshot, '50000', 0);
+  const dvCurrent = getRow(11)?.ngayHomNay ?? 0;
+  const dvPlan = getRow(11)?.khNamNay ?? 0;
+  const dprrCurrent = getRow(10)?.ngayHomNay ?? 0;
+  const dprrPlan = getRow(10)?.khNamNay ?? 0;
+  const xlrrCurrent = getRow(9)?.ngayHomNay ?? 0;
+  const xlrrPlan = getRow(9)?.khNamNay ?? 0;
+  const tcCurrent = getRow(12)?.ngayHomNay ?? 0;
+  const tcPlan = getRow(12)?.khNamNay ?? 0;
+  const khtgCurrent = getRow(14)?.ngayHomNay ?? 0;
+  const khtgPlan = getRow(14)?.khNamNay ?? 0;
+  const khtvCurrent = getRow(17)?.ngayHomNay ?? 0;
+  const khtvPlan = getRow(17)?.khNamNay ?? 0;
+
+  const nvGap = nvPlan - nvCurrent;
+  const dnGap = dnPlan - dnCurrent;
+  const nxlMargin = Number((nxlPlan - nxlCurrent).toFixed(2));
+  const maxNplAllowed = Math.round((Math.max(0, dnPlan) * Math.max(0, nxlPlan)) / 100);
+  const dvGap = dvPlan - dvCurrent;
+  const dprrGap = dprrPlan - dprrCurrent;
+  const xlrrGap = xlrrPlan - xlrrCurrent;
+  const tcGap = tcPlan - tcCurrent;
+  const khtgGap = khtgPlan - khtgCurrent;
+  const khtvGap = khtvPlan - khtvCurrent;
+
+  const nvPerDay = Math.round(nvGap / workDaysLeft);
+  const dnPerDay = Math.round(dnGap / workDaysLeft);
+  const dvPerDay = Number((dvGap / workDaysLeft).toFixed(1));
+  const dprrPerDay = Math.round(dprrGap / workDaysLeft);
+  const tcPerDay = Math.round(tcGap / workDaysLeft);
+  const projectedSalaryCoeff = Number(
+    Math.min(1.3, tcPlan > 0 ? (tcPlan / tcPlan) * 1.0 : 1.0).toFixed(2)
+  );
+
+  const qHdr = (text: string, align: Alignment = 'right'): TableCell => ({
+    text,
+    fontSize: 6.6,
+    bold: true,
+    color: PDF_COLORS.textPrimary,
+    fillColor: PDF_COLORS.surfaceGray,
+    alignment: align,
+  });
+
+  const quotaRowsRaw: Array<{
+    stt: string;
+    name: string;
+    actual: string;
+    plan: string;
+    gap: string;
+    gapColor: string;
+    perDay: string;
+    perStaff: string;
+  }> = [
+    {
+      stt: '01',
+      name: 'Nguồn vốn (Triệu đ)',
+      actual: formatSldhNumber(nvCurrent),
+      plan: formatSldhNumber(nvPlan),
+      gap: `${nvGap >= 0 ? '+' : ''}${formatSldhNumber(nvGap)} trđ`,
+      gapColor: nvGap <= 0 ? PDF_COLORS.green : PDF_COLORS.brandRed,
+      perDay: `${formatSldhNumber(Math.max(0, nvPerDay))} trđ/ngày`,
+      perStaff: `${formatSldhNumber(Math.max(0, Math.round(nvGap / staffCount)))} trđ/CBNV`,
+    },
+    {
+      stt: '02',
+      name: 'Dư nợ tín dụng (Triệu đ)',
+      actual: formatSldhNumber(dnCurrent),
+      plan: formatSldhNumber(dnPlan),
+      gap: `${dnGap >= 0 ? '+' : ''}${formatSldhNumber(dnGap)} trđ`,
+      gapColor: PDF_COLORS.green,
+      perDay: `${formatSldhNumber(Math.max(0, dnPerDay))} trđ/ngày`,
+      perStaff: `${formatSldhNumber(Math.max(0, Math.round(dnGap / cbtdCount)))} trđ/CBTD`,
+    },
+    {
+      stt: '03',
+      name: 'Tỷ lệ nợ xấu (%)',
+      actual: `${formatSldhNumber(nxlCurrent, 2, true)} (${formatSldhNumber(nplBalance)} trđ)`,
+      plan: `<= ${formatSldhNumber(nxlPlan, 2, true)}`,
+      gap:
+        nxlMargin >= 0
+          ? `An toàn (dư địa ${formatSldhNumber(nxlMargin, 2, true)})`
+          : `Cần giảm ${formatSldhNumber(Math.abs(nxlMargin), 2, true)}`,
+      gapColor: nxlMargin >= 0 ? PDF_COLORS.green : PDF_COLORS.red,
+      perDay: `Trần tối đa: ${formatSldhNumber(maxNplAllowed)} trđ`,
+      perStaff: nxlMargin >= 0 ? 'Đạt kiểm soát' : 'Cảnh báo vượt trần',
+    },
+    {
+      stt: '04',
+      name: 'Thu dịch vụ (Triệu đ)',
+      actual: formatSldhNumber(dvCurrent),
+      plan: formatSldhNumber(dvPlan),
+      gap: `${dvGap >= 0 ? '+' : ''}${formatSldhNumber(dvGap)} trđ`,
+      gapColor: dvGap <= 0 ? PDF_COLORS.green : PDF_COLORS.textPrimary,
+      perDay: `${formatSldhNumber(Math.max(0, dvPerDay), 1)} trđ/ngày`,
+      perStaff: `${formatSldhNumber(Math.max(0, Math.round(dvGap / staffCount)))} trđ/CBNV`,
+    },
+    {
+      stt: '05',
+      name: 'Trích lập dự phòng (Triệu đ)',
+      actual: formatSldhNumber(dprrCurrent),
+      plan: formatSldhNumber(dprrPlan),
+      gap: `${dprrGap >= 0 ? '+' : ''}${formatSldhNumber(dprrGap)} trđ`,
+      gapColor: PDF_COLORS.textPrimary,
+      perDay: `${formatSldhNumber(Math.max(0, dprrPerDay))} trđ/ngày`,
+      perStaff: `${dprrPlan > 0 ? formatSldhNumber((dprrCurrent / dprrPlan) * 100, 2, true) : '0,00%'} mục tiêu`,
+    },
+    {
+      stt: '06',
+      name: 'Thu nợ XLRR (Triệu đ)',
+      actual: formatSldhNumber(xlrrCurrent),
+      plan: formatSldhNumber(xlrrPlan),
+      gap:
+        xlrrGap <= 0
+          ? `Vượt +${formatSldhNumber(Math.abs(xlrrGap))} trđ`
+          : `Cần thu thêm +${formatSldhNumber(xlrrGap)} trđ`,
+      gapColor: xlrrGap <= 0 ? PDF_COLORS.green : PDF_COLORS.brandRed,
+      perDay: `${xlrrPlan > 0 ? formatSldhNumber((xlrrCurrent / xlrrPlan) * 100, 2, true) : '0,00%'} KH năm`,
+      perStaff: `${formatSldhNumber(Math.max(0, Math.round(xlrrGap / cbtdCount)))} trđ/CBTD`,
+    },
+    {
+      stt: '07',
+      name: 'CLTC sau TLDP (Triệu đ)',
+      actual: formatSldhNumber(tcCurrent),
+      plan: formatSldhNumber(tcPlan),
+      gap: `${tcGap >= 0 ? '+' : ''}${formatSldhNumber(tcGap)} trđ`,
+      gapColor: PDF_COLORS.green,
+      perDay: `${formatSldhNumber(Math.max(0, tcPerDay))} trđ/ngày`,
+      perStaff: `Hệ số lương: ${projectedSalaryCoeff.toFixed(2).replace('.', ',')}`,
+    },
+    {
+      stt: '08',
+      name: 'Khách hàng (TG / TV)',
+      actual: `${formatSldhNumber(khtgCurrent)} / ${formatSldhNumber(khtvCurrent)}`,
+      plan: `${formatSldhNumber(khtgPlan)} / ${formatSldhNumber(khtvPlan)}`,
+      gap: `TG: ${khtgGap >= 0 ? '+' : ''}${formatSldhNumber(khtgGap)} · TV: ${khtvGap >= 0 ? '+' : ''}${formatSldhNumber(khtvGap)}`,
+      gapColor: PDF_COLORS.textPrimary,
+      perDay: `${formatSldhNumber(Math.max(0, Math.round(khtgGap / staffCount)))} KH TG/CBNV`,
+      perStaff: `${formatSldhNumber(Math.max(0, Math.round(khtvGap / cbtdCount)))} KH TV/CBTD`,
+    },
+  ];
+
+  const quotaBody: TableCell[][] = [
+    [
+      qHdr('TT', 'center'),
+      qHdr('Chỉ tiêu giao khoán (8 chỉ tiêu)', 'left'),
+      qHdr('Thực hiện', 'right'),
+      qHdr('Kế hoạch năm', 'right'),
+      qHdr('Cần thực hiện / Dư địa', 'right'),
+      qHdr(`Định mức (${workDaysLeft} ngày LV)`, 'right'),
+      qHdr(`Bình quân (${staffCount} LĐ · ${String(cbtdCount).padStart(2, '0')} CBTD)`, 'right'),
+    ],
+    ...quotaRowsRaw.map((r, idx): TableCell[] => {
+      const bg = idx % 2 === 1 ? '#FAFAFA' : PDF_COLORS.white;
+      return [
+        { text: r.stt, fontSize: 6.6, bold: true, color: PDF_COLORS.brandRed, fillColor: bg, alignment: 'center' },
+        { text: r.name, fontSize: 6.7, bold: true, color: PDF_COLORS.textPrimary, fillColor: bg, alignment: 'left' },
+        { text: r.actual, fontSize: 6.7, bold: true, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.softRedAlt, alignment: 'right' },
+        { text: r.plan, fontSize: 6.7, color: PDF_COLORS.textSecondary, fillColor: bg, alignment: 'right' },
+        { text: r.gap, fontSize: 6.7, bold: true, color: r.gapColor, fillColor: bg, alignment: 'right' },
+        { text: r.perDay, fontSize: 6.6, color: PDF_COLORS.textSecondary, fillColor: bg, alignment: 'right' },
+        { text: r.perStaff, fontSize: 6.6, bold: true, color: PDF_COLORS.textPrimary, fillColor: bg, alignment: 'right' },
+      ];
+    }),
+  ];
+
+  const quotaTable: Content = {
+    table: {
+      headerRows: 1,
+      dontBreakRows: true,
+      widths: [20, 118, 95, 78, 128, 116, '*'],
+      body: quotaBody,
+    },
+    layout: {
+      hLineWidth: (i: number) => (i === 1 ? 1.0 : 0.5),
+      vLineWidth: () => 0.5,
+      hLineColor: (i: number) => (i === 1 ? PDF_COLORS.brandRed : PDF_COLORS.borderLight),
+      vLineColor: () => PDF_COLORS.borderLight,
+      paddingLeft: () => 3.5,
+      paddingRight: () => 3.5,
+      paddingTop: () => 2.2,
+      paddingBottom: () => 2.2,
+    },
+    margin: [0, 0, 0, 3],
+  };
+
+  const quotaCallout: Content = {
+    table: {
+      widths: ['*'],
+      body: [
+        [
+          {
+            text: [
+              { text: 'Định hướng giao khoán chỉ tiêu: ', bold: true, color: PDF_COLORS.textPrimary },
+              { text: `Với quy mô nhân sự ${staffCount} lao động và ${String(cbtdCount).padStart(2, '0')} CBTD, mỗi CBTD cần giải ngân ròng thêm ` },
+              {
+                text: `${formatSldhNumber(Math.max(0, Math.round(dnGap / cbtdCount)))} triệu đồng`,
+                bold: true,
+                color: PDF_COLORS.green,
+              },
+              { text: ' và mỗi CBNV vận động thêm ' },
+              {
+                text: `${formatSldhNumber(Math.max(0, Math.round(nvGap / staffCount)))} triệu đồng`,
+                bold: true,
+                color: PDF_COLORS.brandRed,
+              },
+              { text: ' tiền gửi để Chi nhánh hoàn thành toàn diện 8/8 chỉ tiêu kế hoạch năm.' },
+            ],
+            fontSize: 6.5,
+            color: PDF_COLORS.textSecondary,
+            alignment: 'justify',
+            fillColor: PDF_COLORS.surfaceGray,
+          },
+        ],
+      ],
+    },
+    layout: {
+      hLineWidth: () => 0.5,
+      vLineWidth: () => 0.5,
+      hLineColor: () => PDF_COLORS.borderLight,
+      vLineColor: () => PDF_COLORS.borderLight,
+      paddingLeft: () => 6,
+      paddingRight: () => 6,
+      paddingTop: () => 3,
+      paddingBottom: () => 3,
+    },
+    margin: [0, 0, 0, 5],
+  };
+
+  // Section 03: Strategic Directives
+  const directiveRows: TableCell[][] = [
+    [
+      { text: 'Định hướng & Trọng tâm điều hành', fontSize: 6.7, bold: true, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.surfaceGray, alignment: 'left' },
+      { text: 'Chẩn đoán từ file SLDH', fontSize: 6.7, bold: true, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.surfaceGray, alignment: 'left' },
+      { text: 'Mục tiêu định lượng', fontSize: 6.7, bold: true, color: PDF_COLORS.green, fillColor: PDF_COLORS.surfaceGray, alignment: 'left' },
+      { text: 'Giải pháp điều hành', fontSize: 6.7, bold: true, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.surfaceGray, alignment: 'left' },
+    ],
+  ];
+
+  directives.forEach((dir, idx) => {
+    const bg = idx % 2 === 1 ? '#FAFAFA' : PDF_COLORS.white;
+    const showAssignedUnit =
+      Boolean(dir.assignedUnit) && !LEGACY_ASSIGNED_UNITS_PDF.has(dir.assignedUnit);
+    const showDeadline =
+      Boolean(dir.deadline) &&
+      !(LEGACY_ASSIGNED_UNITS_PDF.has(dir.assignedUnit) && LEGACY_DEADLINES_PDF.has(dir.deadline));
+
+    const metaStack: Content[] = [
+      {
+        text: [
+          { text: dir.code, bold: true, color: PDF_COLORS.brandRed },
+          { text: ` · ${dir.pillar}`, bold: true, color: PDF_COLORS.textSecondary },
+        ],
+        fontSize: 6.3,
+        margin: [0, 0, 0, 1.5],
+      },
+      {
+        text: dir.title,
+        fontSize: 6.7,
+        bold: true,
+        color: PDF_COLORS.textPrimary,
+        alignment: 'justify',
+        lineHeight: 1.15,
+      },
+    ];
+
+    if (showAssignedUnit || showDeadline) {
+      const parts: string[] = [];
+      if (showAssignedUnit) parts.push(`Thực hiện: ${dir.assignedUnit}`);
+      if (showDeadline) parts.push(`Hạn: ${dir.deadline}`);
+      metaStack.push({
+        text: parts.join('  ·  '),
+        fontSize: 6.1,
+        bold: true,
+        color: PDF_COLORS.brandRedDark,
+        margin: [0, 2, 0, 0],
+      });
+    }
+
+    directiveRows.push([
+      { stack: metaStack, fillColor: bg },
+      {
+        text: dir.currentDiagnosis,
+        fontSize: 6.3,
+        color: PDF_COLORS.textSecondary,
+        alignment: 'justify',
+        lineHeight: 1.15,
+        fillColor: bg,
+      },
+      {
+        text: dir.quantitativeTarget,
+        fontSize: 6.3,
+        bold: true,
+        color: PDF_COLORS.textPrimary,
+        alignment: 'justify',
+        lineHeight: 1.15,
+        fillColor: bg,
+      },
+      {
+        text: dir.actionPlan,
+        fontSize: 6.3,
+        color: PDF_COLORS.textSecondary,
+        alignment: 'justify',
+        lineHeight: 1.15,
+        fillColor: bg,
+      },
+    ]);
+  });
+
+  const directivesTable: Content = {
+    table: {
+      headerRows: 1,
+      dontBreakRows: true,
+      widths: [188, '*', '*', '*'],
+      body: directiveRows,
+    },
+    layout: {
+      hLineWidth: (i: number) => (i === 1 ? 1.0 : 0.5),
+      vLineWidth: () => 0.5,
+      hLineColor: (i: number) => (i === 1 ? PDF_COLORS.brandRed : PDF_COLORS.borderLight),
+      vLineColor: () => PDF_COLORS.borderLight,
+      paddingLeft: () => 4,
+      paddingRight: () => 4,
+      paddingTop: () => 3,
+      paddingBottom: () => 3,
+    },
+  };
+
+  const makeSubHeading = (label: string): Content => ({
+    text: label,
+    fontSize: 7.8,
+    bold: true,
+    color: PDF_COLORS.brandRedDark,
+    margin: [0, 0, 0, 2.5],
+  });
+
+  return [
+    {
+      text: '',
+      pageBreak: 'before',
+    },
+    makeBannerBlock('PHÂN TÍCH & KẾ HOẠCH'),
+    { text: '', margin: [0, 3, 0, 0] },
+    makeSubHeading('01. Phân tích nhóm chỉ tiêu cảnh báo sớm'),
+    earlyWarningTable,
+    makeSubHeading('02. Xây dựng kế hoạch & giao khoán định mức'),
+    quotaTable,
+    quotaCallout,
+    makeSubHeading('03. Đề xuất định hướng & giải pháp điều hành trọng tâm'),
+    directivesTable,
+  ];
 };
 
 const buildPdfKpiCardCell = (card: KpiSummaryCardData): TableCell => {
@@ -1035,7 +1543,8 @@ const buildPdfKpiCardCell = (card: KpiSummaryCardData): TableCell => {
 export const buildStyledSldhPdfDocDefinition = (
   snapshot: DailySldhSnapshot,
   _periodMode: ReportingPeriodMode,
-  allSnapshots?: DailySldhSnapshot[]
+  allSnapshots?: DailySldhSnapshot[],
+  directives: KhanhSonDirective[] = []
 ): TDocumentDefinitions => {
   const overview = buildDashboardOverviewData(snapshot);
   const fxClean = snapshot.fxLine.replace(/^\s*·\s*/, '');
@@ -1331,7 +1840,12 @@ export const buildStyledSldhPdfDocDefinition = (
     );
   }
 
-  // Page 3+: Bảng chi tiết số liệu điều hành
+  // Page 3 (Month-End Only): Phân tích & kế hoạch (before Bảng chi tiết)
+  if (isMonthEndReportDate(snapshot.reportDate)) {
+    content.push(...buildPdfPlanningContent(snapshot, directives, makeBannerBlock));
+  }
+
+  // Page 3+ (or Page 4+ on month-end): Bảng chi tiết số liệu điều hành
   const detailBody: TableCell[][] = [
     [
       { text: 'Code', ...hdrStyle('center') },
@@ -1468,10 +1982,16 @@ export const buildStyledSldhPdfDocDefinition = (
 export const exportStyledSldhPdf = async (
   snapshot: DailySldhSnapshot,
   periodMode: ReportingPeriodMode,
-  allSnapshots?: DailySldhSnapshot[]
+  allSnapshots?: DailySldhSnapshot[],
+  directives: KhanhSonDirective[] = []
 ): Promise<void> => {
   const pdfMake = getPdfMakeInstance();
-  const docDefinition = buildStyledSldhPdfDocDefinition(snapshot, periodMode, allSnapshots);
+  const docDefinition = buildStyledSldhPdfDocDefinition(
+    snapshot,
+    periodMode,
+    allSnapshots,
+    directives
+  );
   const pdfDoc = pdfMake.createPdf(docDefinition);
   const blob = await pdfDoc.getBlob();
   triggerBlobDownload(blob, buildSolieuFileName(snapshot.reportDate, 'pdf'));

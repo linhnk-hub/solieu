@@ -939,7 +939,7 @@ export default function App() {
     setIsExportingType('pdf');
     try {
       const { exportStyledSldhPdf } = await import('./utils/reportExporter');
-      await exportStyledSldhPdf(activeSnapshot, periodMode, snapshots);
+      await exportStyledSldhPdf(activeSnapshot, periodMode, snapshots, directives);
     } finally {
       setIsExportingType(null);
     }
