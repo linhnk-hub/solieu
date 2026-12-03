@@ -940,66 +940,114 @@ const buildPdfKpiCardCell = (card: KpiSummaryCardData): TableCell => {
         : PDF_COLORS.textPrimary;
 
   return {
-    stack: [
-      { text: card.codeTitle, fontSize: 8, bold: true, color: PDF_COLORS.textSecondary, margin: [0, 0, 0, 3] },
-      { text: card.mainValue, fontSize: 11.5, bold: true, color: mainColor, margin: [0, 0, 0, 2] },
-      { text: card.subLine, fontSize: 7, color: PDF_COLORS.textMuted, margin: [0, 0, 0, 5] },
-      {
-        canvas: [
-          { type: 'line', x1: 0, y1: 0, x2: 168, y2: 0, lineWidth: 0.5, lineColor: PDF_COLORS.borderSoft },
-        ],
-        margin: [0, 0, 0, 4],
-      },
-      {
-        columns: [
-          { text: 'Giao kế hoạch:', fontSize: 7, color: PDF_COLORS.textMuted, width: '*' },
-          { text: card.planLabel, fontSize: 7, bold: true, color: PDF_COLORS.textPrimary, alignment: 'right', width: 'auto' },
-        ],
-        margin: [0, 0, 0, 1.5],
-      },
-      {
-        columns: [
-          { text: 'Thực hiện:', fontSize: 7, color: PDF_COLORS.textMuted, width: '*' },
-          { text: card.actualLabel, fontSize: 7, bold: true, color: PDF_COLORS.textPrimary, alignment: 'right', width: 'auto' },
-        ],
-        margin: [0, 0, 0, 1.5],
-      },
-      {
-        columns: [
-          { text: 'Tỉ lệ thực hiện:', fontSize: 7, color: PDF_COLORS.textMuted, width: '*' },
+    table: {
+      widths: ['*'],
+      body: [
+        [
           {
-            text: card.pctLabel,
-            fontSize: 7,
-            bold: true,
-            color: card.pctGood ? PDF_COLORS.green : PDF_COLORS.red,
-            alignment: 'right',
-            width: 'auto',
+            stack: [
+              {
+                text: card.codeTitle,
+                fontSize: 7.5,
+                bold: true,
+                color: PDF_COLORS.textSecondary,
+                margin: [0, 0, 0, 1.5],
+              },
+              {
+                text: card.mainValue,
+                fontSize: 10,
+                bold: true,
+                color: mainColor,
+                margin: [0, 0, 0, 1.5],
+              },
+              {
+                text: card.subLine,
+                fontSize: 6.5,
+                color: PDF_COLORS.textMuted,
+              },
+            ],
+            margin: [0, 0, 0, 3],
           },
         ],
-      },
-    ],
+        [
+          {
+            stack: [
+              {
+                columns: [
+                  { text: 'Giao kế hoạch:', fontSize: 6.6, color: PDF_COLORS.textMuted, width: '*' },
+                  {
+                    text: card.planLabel,
+                    fontSize: 6.6,
+                    bold: true,
+                    color: PDF_COLORS.textPrimary,
+                    alignment: 'right',
+                    width: 'auto',
+                  },
+                ],
+                margin: [0, 2.5, 0, 1],
+              },
+              {
+                columns: [
+                  { text: 'Thực hiện:', fontSize: 6.6, color: PDF_COLORS.textMuted, width: '*' },
+                  {
+                    text: card.actualLabel,
+                    fontSize: 6.6,
+                    bold: true,
+                    color: PDF_COLORS.textPrimary,
+                    alignment: 'right',
+                    width: 'auto',
+                  },
+                ],
+                margin: [0, 0, 0, 1],
+              },
+              {
+                columns: [
+                  { text: 'Tỉ lệ thực hiện:', fontSize: 6.6, color: PDF_COLORS.textMuted, width: '*' },
+                  {
+                    text: card.pctLabel,
+                    fontSize: 6.6,
+                    bold: true,
+                    color: card.pctGood ? PDF_COLORS.green : PDF_COLORS.red,
+                    alignment: 'right',
+                    width: 'auto',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      ],
+    },
+    layout: {
+      hLineWidth: (i: number) => (i === 1 ? 0.5 : 0),
+      vLineWidth: () => 0,
+      hLineColor: () => PDF_COLORS.borderSoft,
+      paddingLeft: () => 0,
+      paddingRight: () => 0,
+      paddingTop: () => 0,
+      paddingBottom: () => 0,
+    },
     fillColor: PDF_COLORS.white,
-    margin: [7, 6, 7, 6],
+    margin: [0, 0, 0, 0],
   };
 };
 
-export const exportStyledSldhPdf = async (
+export const buildStyledSldhPdfDocDefinition = (
   snapshot: DailySldhSnapshot,
   _periodMode: ReportingPeriodMode,
   allSnapshots?: DailySldhSnapshot[]
-): Promise<void> => {
-  const pdfMake = getPdfMakeInstance();
+): TDocumentDefinitions => {
   const overview = buildDashboardOverviewData(snapshot);
   const fxClean = snapshot.fxLine.replace(/^\s*·\s*/, '');
 
   // Build 14-column summary table body
   const hdrStyle = (align: Alignment = 'right', isToday = false) => ({
     bold: true,
-    fontSize: 7,
+    fontSize: 6.8,
     color: isToday ? PDF_COLORS.brandRed : PDF_COLORS.textPrimary,
     fillColor: isToday ? PDF_COLORS.softRedTint : PDF_COLORS.surfaceGray,
     alignment: align,
-    margin: [2, 3, 2, 3] as [number, number, number, number],
+    margin: [1, 1.5, 1, 1.5] as [number, number, number, number],
   });
 
   const tomTatBody: TableCell[][] = [
@@ -1050,87 +1098,110 @@ export const exportStyledSldhPdf = async (
     const yGood = isRowPlanGood(row, row.soKeHoachNamPct, overview.expectedYearPct);
 
     tomTatBody.push([
-      { text: row.chiTieuChuyenMon, bold: true, fontSize: 7.2, color: PDF_COLORS.textPrimary, fillColor: bg, alignment: 'left' },
-      { text: formatSldhNumber(row.ngayHomNay, dec, isPct), bold: true, fontSize: 7.2, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.softRedAlt, alignment: 'right' },
-      { text: formatDeltaSigned(row.soDauThangAbs, isPct ? 2 : 0, isPct), fontSize: 7, color: deltaColor(row.soDauThangAbs), fillColor: bg, alignment: 'right' },
-      { text: formatDeltaSigned(row.soDauThangPct, 2, true), fontSize: 7, color: deltaColor(row.soDauThangPct), fillColor: bg, alignment: 'right' },
-      { text: formatDeltaSigned(row.soDauNamAbs, isPct ? 2 : 0, isPct), fontSize: 7, color: deltaColor(row.soDauNamAbs), fillColor: bg, alignment: 'right' },
-      { text: formatDeltaSigned(row.soDauNamPct, 2, true), fontSize: 7, color: deltaColor(row.soDauNamPct), fillColor: bg, alignment: 'right' },
-      { text: formatSldhNumber(row.soKeHoachQuyPct, 2, true), bold: true, fontSize: 7, color: qGood ? PDF_COLORS.green : PDF_COLORS.red, fillColor: bg, alignment: 'right' },
-      { text: formatSldhNumber(row.soKeHoachNamPct, 2, true), bold: true, fontSize: 7, color: yGood ? PDF_COLORS.green : PDF_COLORS.red, fillColor: bg, alignment: 'right' },
-      { text: formatSldhNumber(row.khQuyNay, dec, isPct), fontSize: 7, color: PDF_COLORS.textSecondary, fillColor: bg, alignment: 'right' },
-      { text: formatSldhNumber(row.khThangNay, dec, isPct), fontSize: 7, color: PDF_COLORS.textSecondary, fillColor: bg, alignment: 'right' },
-      { text: formatSldhNumber(row.khNamNay, dec, isPct), fontSize: 7, bold: true, color: PDF_COLORS.textPrimary, fillColor: bg, alignment: 'right' },
-      { text: formatSldhNumber(row.thNamTruoc, dec, isPct), fontSize: 7, color: PDF_COLORS.textMuted, fillColor: bg, alignment: 'right' },
-      { text: formatSldhNumber(row.thQuyTruoc, dec, isPct), fontSize: 7, color: PDF_COLORS.textMuted, fillColor: bg, alignment: 'right' },
-      { text: formatSldhNumber(row.thThangTruoc, dec, isPct), fontSize: 7, color: PDF_COLORS.textMuted, fillColor: bg, alignment: 'right' },
+      { text: row.chiTieuChuyenMon, bold: true, fontSize: 7, color: PDF_COLORS.textPrimary, fillColor: bg, alignment: 'left' },
+      { text: formatSldhNumber(row.ngayHomNay, dec, isPct), bold: true, fontSize: 7, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.softRedAlt, alignment: 'right' },
+      { text: formatDeltaSigned(row.soDauThangAbs, isPct ? 2 : 0, isPct), fontSize: 6.8, color: deltaColor(row.soDauThangAbs), fillColor: bg, alignment: 'right' },
+      { text: formatDeltaSigned(row.soDauThangPct, 2, true), fontSize: 6.8, color: deltaColor(row.soDauThangPct), fillColor: bg, alignment: 'right' },
+      { text: formatDeltaSigned(row.soDauNamAbs, isPct ? 2 : 0, isPct), fontSize: 6.8, color: deltaColor(row.soDauNamAbs), fillColor: bg, alignment: 'right' },
+      { text: formatDeltaSigned(row.soDauNamPct, 2, true), fontSize: 6.8, color: deltaColor(row.soDauNamPct), fillColor: bg, alignment: 'right' },
+      { text: formatSldhNumber(row.soKeHoachQuyPct, 2, true), bold: true, fontSize: 6.8, color: qGood ? PDF_COLORS.green : PDF_COLORS.red, fillColor: bg, alignment: 'right' },
+      { text: formatSldhNumber(row.soKeHoachNamPct, 2, true), bold: true, fontSize: 6.8, color: yGood ? PDF_COLORS.green : PDF_COLORS.red, fillColor: bg, alignment: 'right' },
+      { text: formatSldhNumber(row.khQuyNay, dec, isPct), fontSize: 6.8, color: PDF_COLORS.textSecondary, fillColor: bg, alignment: 'right' },
+      { text: formatSldhNumber(row.khThangNay, dec, isPct), fontSize: 6.8, color: PDF_COLORS.textSecondary, fillColor: bg, alignment: 'right' },
+      { text: formatSldhNumber(row.khNamNay, dec, isPct), fontSize: 6.8, bold: true, color: PDF_COLORS.textPrimary, fillColor: bg, alignment: 'right' },
+      { text: formatSldhNumber(row.thNamTruoc, dec, isPct), fontSize: 6.8, color: PDF_COLORS.textMuted, fillColor: bg, alignment: 'right' },
+      { text: formatSldhNumber(row.thQuyTruoc, dec, isPct), fontSize: 6.8, color: PDF_COLORS.textMuted, fillColor: bg, alignment: 'right' },
+      { text: formatSldhNumber(row.thThangTruoc, dec, isPct), fontSize: 6.8, color: PDF_COLORS.textMuted, fillColor: bg, alignment: 'right' },
     ]);
   });
 
+  const makeBannerBlock = (title: string): Content => ({
+    table: {
+      widths: ['*'],
+      body: [
+        [
+          {
+            text: title,
+            fontSize: 8.5,
+            bold: true,
+            color: PDF_COLORS.white,
+            fillColor: PDF_COLORS.brandRed,
+          },
+        ],
+      ],
+    },
+    layout: {
+      hLineWidth: () => 0,
+      vLineWidth: () => 0,
+      paddingLeft: () => 8,
+      paddingRight: () => 8,
+      paddingTop: () => 3.5,
+      paddingBottom: () => 3.5,
+    },
+    margin: [0, 0, 0, 0],
+  });
+
   const content: Content[] = [
-    // Unified Overview Header Box (exact web visual hierarchy)
+    // Unified Overview Header Box (2-row table so divider and outer borders stay 100% flush with all tables below)
     {
       table: {
         widths: ['*'],
         body: [
           [
             {
-              stack: [
+              columns: [
                 {
-                  columns: [
-                    {
-                      text: snapshot.titleLine,
-                      fontSize: 13.5,
-                      bold: true,
-                      color: PDF_COLORS.brandRed,
-                      width: '*',
-                    },
-                    {
-                      stack: [
-                        { text: fxClean, fontSize: 8, color: PDF_COLORS.textSecondary, alignment: 'right' },
-                        { text: 'Đơn vị tính: Triệu đồng, %, Khách hàng', fontSize: 8, color: PDF_COLORS.textMuted, alignment: 'right' },
-                      ],
-                      width: 'auto',
-                    },
-                  ],
+                  text: snapshot.titleLine,
+                  fontSize: 12.5,
+                  bold: true,
+                  color: PDF_COLORS.brandRed,
+                  width: '*',
                 },
                 {
-                  canvas: [
-                    { type: 'line', x1: 0, y1: 6, x2: 774, y2: 6, lineWidth: 0.5, lineColor: PDF_COLORS.borderSoft },
+                  stack: [
+                    { text: fxClean, fontSize: 7.5, color: PDF_COLORS.textSecondary, alignment: 'right' },
+                    { text: 'Đơn vị tính: Triệu đồng, %, Khách hàng', fontSize: 7.2, color: PDF_COLORS.textMuted, alignment: 'right' },
                   ],
-                  margin: [0, 0, 0, 6],
-                },
-                {
-                  text: [
-                    { text: 'Quy mô NV + DN: ', color: PDF_COLORS.textSecondary },
-                    { text: `${formatSldhNumber(overview.scaleTotal)} triệu đ`, bold: true, color: PDF_COLORS.textPrimary },
-                    { text: '   ·   Tỷ lệ CASA: ', color: PDF_COLORS.textSecondary },
-                    { text: formatSldhNumber(overview.casaPct, 2, true), bold: true, color: PDF_COLORS.green },
-                    { text: '   ·   Tỷ trọng Dư nợ NNNT: ', color: PDF_COLORS.textSecondary },
-                    { text: formatSldhNumber(overview.nnntPct, 2, true), bold: true, color: PDF_COLORS.green },
-                    { text: '   ·   Nhân sự: ', color: PDF_COLORS.textSecondary },
-                    {
-                      text: `${formatSldhNumber(overview.totalStaff)} LĐ (${String(overview.cbtdStaff).padStart(2, '0')} CBTD)`,
-                      bold: true,
-                      color: PDF_COLORS.textPrimary,
-                    },
-                  ],
-                  fontSize: 8,
+                  width: 'auto',
                 },
               ],
               fillColor: PDF_COLORS.white,
-              margin: [10, 8, 10, 8],
+            },
+          ],
+          [
+            {
+              text: [
+                { text: 'Quy mô NV + DN: ', color: PDF_COLORS.textSecondary },
+                { text: `${formatSldhNumber(overview.scaleTotal)} triệu đ`, bold: true, color: PDF_COLORS.textPrimary },
+                { text: '   ·   Tỷ lệ CASA: ', color: PDF_COLORS.textSecondary },
+                { text: formatSldhNumber(overview.casaPct, 2, true), bold: true, color: PDF_COLORS.green },
+                { text: '   ·   Tỷ trọng Dư nợ NNNT: ', color: PDF_COLORS.textSecondary },
+                { text: formatSldhNumber(overview.nnntPct, 2, true), bold: true, color: PDF_COLORS.green },
+                { text: '   ·   Nhân sự: ', color: PDF_COLORS.textSecondary },
+                {
+                  text: `${formatSldhNumber(overview.totalStaff)} LĐ (${String(overview.cbtdStaff).padStart(2, '0')} CBTD)`,
+                  bold: true,
+                  color: PDF_COLORS.textPrimary,
+                },
+              ],
+              fontSize: 7.6,
+              fillColor: PDF_COLORS.surfaceGray,
             },
           ],
         ],
       },
       layout: {
-        hLineWidth: (i: number) => (i === 0 ? 2.5 : 0.6),
-        vLineWidth: () => 0.6,
-        hLineColor: (i: number) => (i === 0 ? PDF_COLORS.brandRed : PDF_COLORS.borderLight),
+        hLineWidth: (i: number) => (i === 0 ? 2.2 : 0.5),
+        vLineWidth: () => 0.5,
+        hLineColor: (i: number) =>
+          i === 0 ? PDF_COLORS.brandRed : i === 1 ? PDF_COLORS.borderSoft : PDF_COLORS.borderLight,
         vLineColor: () => PDF_COLORS.borderLight,
+        paddingLeft: () => 8,
+        paddingRight: () => 8,
+        paddingTop: (i: number) => (i === 0 ? 5 : 3.5),
+        paddingBottom: (i: number) => (i === 0 ? 4.5 : 3.5),
       },
-      margin: [0, 0, 0, 8],
+      margin: [0, 0, 0, 6],
     },
 
     // 8 Executive KPI Cards (2 rows x 4 columns)
@@ -1153,50 +1224,36 @@ export const exportStyledSldhPdf = async (
         ],
       },
       layout: {
-        hLineWidth: () => 0.6,
-        vLineWidth: () => 0.6,
+        hLineWidth: () => 0.5,
+        vLineWidth: () => 0.5,
         hLineColor: () => PDF_COLORS.borderLight,
         vLineColor: () => PDF_COLORS.borderLight,
+        paddingLeft: () => 6,
+        paddingRight: () => 6,
+        paddingTop: () => 5.5,
+        paddingBottom: () => 5.5,
       },
-      margin: [0, 0, 0, 10],
+      margin: [0, 0, 0, 8],
     },
 
-    // 14-Column Main Table Section Banner
-    {
-      table: {
-        widths: ['*'],
-        body: [
-          [
-            {
-              text: `BẢNG CHỈ TIÊU CHUYÊN MÔN CHÍNH (${snapshot.reportDate})`,
-              fontSize: 9,
-              bold: true,
-              color: PDF_COLORS.white,
-              fillColor: PDF_COLORS.brandRed,
-              margin: [8, 4, 8, 4],
-            },
-          ],
-        ],
-      },
-      layout: 'noBorders',
-      margin: [0, 0, 0, 0],
-    },
+    // 14-Column Main Table Section Banner + Table (fits completely on Page 1)
+    makeBannerBlock(`BẢNG CHỈ TIÊU CHUYÊN MÔN CHÍNH (${snapshot.reportDate})`),
     {
       table: {
         headerRows: 2,
         dontBreakRows: true,
-        widths: ['*', 54, 43, 36, 43, 36, 36, 36, 46, 46, 46, 46, 46, 46],
+        widths: ['*', 54, 42, 36, 42, 36, 36, 36, 46, 46, 46, 46, 46, 46],
         body: tomTatBody,
       },
       layout: {
-        hLineWidth: (i: number) => (i === 2 ? 1.1 : 0.5),
+        hLineWidth: (i: number) => (i === 2 ? 1.0 : 0.5),
         vLineWidth: () => 0.5,
         hLineColor: (i: number) => (i === 2 ? PDF_COLORS.brandRed : PDF_COLORS.borderLight),
         vLineColor: () => PDF_COLORS.borderLight,
-        paddingLeft: () => 3,
-        paddingRight: () => 3,
-        paddingTop: () => 2.5,
-        paddingBottom: () => 2.5,
+        paddingLeft: () => 2.5,
+        paddingRight: () => 2.5,
+        paddingTop: () => 3.2,
+        paddingBottom: () => 3.2,
       },
     },
   ];
@@ -1234,7 +1291,7 @@ export const exportStyledSldhPdf = async (
       const good = isRowPlanGood(r, r.soKeHoachNamPct, overview.expectedYearPct);
 
       monthBody.push([
-        { text: r.chiTieuChuyenMon, bold: true, fontSize: 7.5, color: PDF_COLORS.textPrimary, fillColor: bg },
+        { text: r.chiTieuChuyenMon, bold: true, fontSize: 7.6, color: PDF_COLORS.textPrimary, fillColor: bg },
         { text: r.unit, fontSize: 7.5, color: PDF_COLORS.textMuted, fillColor: bg, alignment: 'center' },
         { text: formatSldhNumber(r.thNamTruoc, dec, isPct), fontSize: 7.5, color: PDF_COLORS.textSecondary, fillColor: bg, alignment: 'right' },
         { text: formatSldhNumber(getVal(snap07), dec, isPct), fontSize: 7.5, bold: snapshot.reportDate.includes('/07/'), fillColor: snapshot.reportDate.includes('/07/') ? PDF_COLORS.softRedAlt : bg, alignment: 'right' },
@@ -1252,25 +1309,7 @@ export const exportStyledSldhPdf = async (
         text: '',
         pageBreak: 'before',
       },
-      {
-        table: {
-          widths: ['*'],
-          body: [
-            [
-              {
-                text: 'BẢNG SỐ LIỆU CUỐI THÁNG (T7 · T8 · T9 · T10 · T11/2026)',
-                fontSize: 9.5,
-                bold: true,
-                color: PDF_COLORS.white,
-                fillColor: PDF_COLORS.brandRed,
-                margin: [8, 5, 8, 5],
-              },
-            ],
-          ],
-        },
-        layout: 'noBorders',
-        margin: [0, 0, 0, 0],
-      },
+      makeBannerBlock('BẢNG SỐ LIỆU CUỐI THÁNG (T7 · T8 · T9 · T10 · T11/2026)'),
       {
         table: {
           headerRows: 1,
@@ -1285,8 +1324,8 @@ export const exportStyledSldhPdf = async (
           vLineColor: () => PDF_COLORS.borderLight,
           paddingLeft: () => 4,
           paddingRight: () => 4,
-          paddingTop: () => 3.5,
-          paddingBottom: () => 3.5,
+          paddingTop: () => 4,
+          paddingBottom: () => 4,
         },
       }
     );
@@ -1365,25 +1404,7 @@ export const exportStyledSldhPdf = async (
       text: '',
       pageBreak: 'before',
     },
-    {
-      table: {
-        widths: ['*'],
-        body: [
-          [
-            {
-              text: `BẢNG CHI TIẾT SỐ LIỆU ĐIỀU HÀNH NGÀY ${snapshot.reportDate}`,
-              fontSize: 9.5,
-              bold: true,
-              color: PDF_COLORS.white,
-              fillColor: PDF_COLORS.brandRed,
-              margin: [8, 5, 8, 5],
-            },
-          ],
-        ],
-      },
-      layout: 'noBorders',
-      margin: [0, 0, 0, 0],
-    },
+    makeBannerBlock(`BẢNG CHI TIẾT SỐ LIỆU ĐIỀU HÀNH NGÀY ${snapshot.reportDate}`),
     {
       table: {
         headerRows: 1,
@@ -1404,10 +1425,10 @@ export const exportStyledSldhPdf = async (
     }
   );
 
-  const docDefinition: TDocumentDefinitions = {
+  return {
     pageSize: 'A4',
     pageOrientation: 'landscape',
-    pageMargins: [24, 34, 24, 28],
+    pageMargins: [22, 24, 22, 22],
     defaultStyle: {
       font: 'Roboto',
       fontSize: 8,
@@ -1416,17 +1437,17 @@ export const exportStyledSldhPdf = async (
     header: (currentPage: number) => {
       if (currentPage === 1) return { text: '' };
       return {
-        margin: [24, 10, 24, 0],
+        margin: [22, 7, 22, 0],
         columns: [
           {
             text: `SO LIEU · ${snapshot.titleLine}`,
-            fontSize: 8,
+            fontSize: 7.5,
             bold: true,
             color: PDF_COLORS.brandRed,
           },
           {
             text: 'Đơn vị tính: Triệu đồng, %, Khách hàng',
-            fontSize: 7.5,
+            fontSize: 7.2,
             color: PDF_COLORS.textMuted,
             alignment: 'right',
           },
@@ -1434,16 +1455,16 @@ export const exportStyledSldhPdf = async (
       };
     },
     footer: (currentPage: number, pageCount: number) => ({
-      margin: [24, 6, 24, 0],
+      margin: [22, 5, 22, 0],
       columns: [
         {
           text: `© 2026 solieu.online — Báo cáo số liệu điều hành ngày ${snapshot.reportDate}`,
-          fontSize: 7.5,
+          fontSize: 7.2,
           color: PDF_COLORS.textMuted,
         },
         {
           text: `Trang ${currentPage} / ${pageCount}`,
-          fontSize: 7.5,
+          fontSize: 7.2,
           bold: true,
           color: PDF_COLORS.textSecondary,
           alignment: 'right',
@@ -1452,7 +1473,15 @@ export const exportStyledSldhPdf = async (
     }),
     content,
   };
+};
 
+export const exportStyledSldhPdf = async (
+  snapshot: DailySldhSnapshot,
+  periodMode: ReportingPeriodMode,
+  allSnapshots?: DailySldhSnapshot[]
+): Promise<void> => {
+  const pdfMake = getPdfMakeInstance();
+  const docDefinition = buildStyledSldhPdfDocDefinition(snapshot, periodMode, allSnapshots);
   const pdfDoc = pdfMake.createPdf(docDefinition);
   const blob = await pdfDoc.getBlob();
   triggerBlobDownload(blob, buildSolieuFileName(snapshot.reportDate, 'pdf'));
