@@ -1,0 +1,226 @@
+{
+  "entities": {
+    "SnapshotRecord": {
+      "title": "SnapshotRecord",
+      "description": "Kỳ số liệu điều hành SLDH hàng ngày hoặc định kỳ đã tổng hợp cho Tổng quan và Chi tiết",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "reportDate": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32
+        },
+        "titleLine": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "fxLine": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "syncedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "sourcePath": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "detailRows": {
+          "type": "array",
+          "description": "Danh sách các dòng chỉ tiêu chi tiết từ file SLDH"
+        },
+        "tomTatRows": {
+          "type": "array",
+          "description": "17 dòng tổng hợp chính của bảng Tổng quan"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "fileName",
+        "reportDate",
+        "titleLine",
+        "fxLine",
+        "syncedAt",
+        "sourcePath",
+        "detailRows",
+        "tomTatRows",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceSettings": {
+      "title": "WorkspaceSettings",
+      "description": "Cấu hình đồng bộ Google Drive Apps Script và kỳ số liệu đang chọn trên đa thiết bị",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activeSnapshotId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "periodMode": {
+          "type": "string",
+          "enum": ["NGAY", "THANG", "QUY", "BAN_NIEN", "NAM"],
+          "maxLength": 20
+        },
+        "driveSyncConfig": {
+          "type": "object",
+          "description": "Cấu hình kết nối Google Apps Script"
+        },
+        "seededInitialSnapshots": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "activeSnapshotId",
+        "periodMode",
+        "driveSyncConfig",
+        "seededInitialSnapshots",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExecutiveDirective": {
+      "title": "ExecutiveDirective",
+      "description": "Định hướng và giải pháp điều hành trọng tâm gắn với số liệu SLDH",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "codeRef": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "pillar": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "currentDiagnosis": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "quantitativeTarget": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "actionPlan": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "assignedUnit": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "deadline": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Trọng tâm cấp bách", "Ưu tiên cao", "Theo dõi định kỳ"],
+          "maxLength": 40
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Đang triển khai", "Đạt tiến độ", "Cần đôn đốc"],
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "code",
+        "codeRef",
+        "pillar",
+        "title",
+        "currentDiagnosis",
+        "quantitativeTarget",
+        "actionPlan",
+        "assignedUnit",
+        "deadline",
+        "priority",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/SnapshotRecord" },
+      "description": "Kho lưu trữ các kỳ số liệu điều hành SLDH đồng bộ đa thiết bị"
+    },
+    "/workspace_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettings" },
+      "description": "Cấu hình làm việc, đồng bộ Google Drive và kỳ số liệu đang xem"
+    },
+    "/directives/{directiveId}": {
+      "schema": { "$ref": "#/entities/ExecutiveDirective" },
+      "description": "Danh sách định hướng chỉ đạo điều hành trọng tâm"
+    }
+  }
+}

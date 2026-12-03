@@ -975,7 +975,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
               Bảng theo dõi chuỗi số liệu thực tế cuối tháng 7 · 8 · 9 · 10 · 11/2026
             </h3>
             <p className="text-xs text-neutral-500">
-              Tổng hợp trực tiếp từ 5 tệp SLDH thực tế (<span className="font-mono">sldh310726, sldh310826, sldh300926, sldh311026, sldh301126</span>) — Chế độ: {PERIOD_MODE_LABELS[periodMode]}
+              Tổng hợp trực tiếp từ 5 file SLDH thực tế (<span className="font-mono">sldh310726, sldh310826, sldh300926, sldh311026, sldh301126</span>) — Chế độ: {PERIOD_MODE_LABELS[periodMode]}
             </p>
           </div>
           <span className="text-xs font-mono text-neutral-500">

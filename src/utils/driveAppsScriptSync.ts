@@ -143,7 +143,7 @@ const base64ToArrayBuffer = (base64Input: string): ArrayBuffer => {
 
   const estimatedBytes = Math.floor((cleaned.length * 3) / 4);
   if (estimatedBytes > MAX_BASE64_BYTES) {
-    throw new Error('Dung lượng tệp Excel vượt quá giới hạn cho phép (25 MB).');
+    throw new Error('Dung lượng file Excel vượt quá giới hạn cho phép (25 MB).');
   }
 
   const binary = atob(cleaned);
@@ -208,7 +208,7 @@ export const fetchLatestSldhFromAppsScript = async (
   }
 
   if (!payload.base64 || !payload.fileName) {
-    throw new Error('Phản hồi từ Google Apps Script thiếu nội dung tệp Excel (base64/fileName).');
+    throw new Error('Phản hồi từ Google Apps Script thiếu nội dung file Excel (base64/fileName).');
   }
 
   const buffer = base64ToArrayBuffer(payload.base64);
@@ -217,7 +217,8 @@ export const fetchLatestSldhFromAppsScript = async (
   const normalizedKey = payload.fileName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 88);
 
   const snapshot: DailySldhSnapshot = {
     ...parsed,

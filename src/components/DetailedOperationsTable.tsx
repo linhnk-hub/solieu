@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Check,
-  Download,
   Edit3,
   Eye,
   EyeOff,
@@ -33,7 +32,6 @@ interface DetailedOperationsTableProps {
   highlightedCode: string | null;
   onClearHighlight: () => void;
   onUpdateDetailRow: (rowIndex: number, newKsValue: number, newKsText: string) => void;
-  onExportExcel: () => void;
 }
 
 export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = ({
@@ -43,7 +41,6 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
   highlightedCode,
   onClearHighlight,
   onUpdateDetailRow,
-  onExportExcel,
 }) => {
   const [sectionFilter, setSectionFilter] = useState<DetailSectionFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -148,7 +145,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
               Bảng số liệu điều hành chi tiết — <span className="text-[#A61C3C]">Chỉ tiêu, Số liệu thực hiện</span> &amp; ngày số liệu ({snapshot.reportDate})
             </h2>
             <p className="text-xs text-neutral-500">
-              Trích xuất trực tiếp từ tệp Excel hàng ngày{' '}
+              Trích xuất trực tiếp từ file Excel hàng ngày{' '}
               <span className="font-mono text-neutral-800">{snapshot.fileName}</span>. Khi chỉnh sửa
               số liệu thực hiện tại đây, bảng TỔNG QUAN sẽ tự động cập nhật theo.
             </p>
@@ -171,15 +168,6 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                   <span>Ẩn dòng không phát sinh (= 0)</span>
                 </>
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onExportExcel}
-              className="px-3.5 py-2 text-xs font-medium text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>Xuất Excel (Sheet tomtat & chi tiết)</span>
             </button>
           </div>
         </div>

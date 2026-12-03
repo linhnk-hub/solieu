@@ -101,14 +101,21 @@ export const INITIAL_KHANHSON_DIRECTIVES: KhanhSonDirective[] = [
 
 interface FinancialPlanningAdvisoryProps {
   snapshot: DailySldhSnapshot;
+  directives?: KhanhSonDirective[];
+  onAddDirective?: (directive: KhanhSonDirective) => void;
+  onUpdateDirectiveStatus?: (id: string, status: KhanhSonDirective['status']) => void;
 }
 
 export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps> = ({
   snapshot,
+  directives: externalDirectives,
+  onAddDirective,
+  onUpdateDirectiveStatus,
 }) => {
-  const [directives, setDirectives] = useState<KhanhSonDirective[]>(
+  const [localDirectives, setLocalDirectives] = useState<KhanhSonDirective[]>(
     INITIAL_KHANHSON_DIRECTIVES
   );
+  const directives = externalDirectives && externalDirectives.length > 0 ? externalDirectives : localDirectives;
 
   const getRow = (stt: number) => snapshot.tomTatRows.find((r) => r.stt === stt);
   const nvCurrent = getRow(1)?.ngayHomNay ?? 607996;
@@ -163,7 +170,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
       priority: 'Trọng tâm cấp bách',
       status: 'Đang triển khai',
     };
-    setDirectives([item, ...directives]);
+    if (onAddDirective) {
+      onAddDirective(item);
+    } else {
+      setLocalDirectives([item, ...localDirectives]);
+    }
     setNewTitle('');
     setNewDiagnosis('');
     setNewTarget('');
@@ -183,7 +194,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                 01. Phân tích nhóm chỉ tiêu cảnh báo sớm
               </h2>
               <p className="text-xs text-neutral-500">
-                Trích xuất tự động từ nhóm dòng Cảnh báo đầu bảng của tệp{' '}
+                Trích xuất tự động từ nhóm dòng Cảnh báo đầu bảng của file{' '}
                 <span className="font-mono">{snapshot.fileName}</span> ({snapshot.reportDate})
               </p>
             </div>
@@ -433,7 +444,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                 03. Đề xuất định hướng &amp; giải pháp điều hành trọng tâm
               </h3>
               <p className="text-xs text-neutral-500">
-                Gắn trực tiếp với các chỉ tiêu trên tệp số liệu điều hành hàng ngày
+                Gắn trực tiếp với các chỉ tiêu trên file số liệu điều hành hàng ngày
               </p>
             </div>
           </div>
@@ -569,11 +580,15 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                     <button
                       key={st}
                       type="button"
-                      onClick={() =>
-                        setDirectives((prev) =>
-                          prev.map((d) => (d.id === dir.id ? { ...d, status: st } : d))
-                        )
-                      }
+                      onClick={() => {
+                        if (onUpdateDirectiveStatus) {
+                          onUpdateDirectiveStatus(dir.id, st);
+                        } else {
+                          setLocalDirectives((prev) =>
+                            prev.map((d) => (d.id === dir.id ? { ...d, status: st } : d))
+                          );
+                        }
+                      }}
                       className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         dir.status === st
                           ? st === 'Đạt tiến độ'

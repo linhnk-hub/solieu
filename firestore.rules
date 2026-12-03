@@ -1,0 +1,262 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAuthorizedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'linhnk2013@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isOwner(data) {
+      return data.ownerUid is string &&
+        data.ownerUid.size() >= 1 &&
+        data.ownerUid.size() <= 128 &&
+        data.ownerUid == request.auth.uid;
+    }
+
+    function isValidDetailRow(row) {
+      return row is map &&
+        row.keys().hasAll(['rowIndex', 'code', 'tt', 'chiTieu', 'khanhSon', 'khanhSonText', 'toanTinh', 'toanTinhText', 'isPercent']) &&
+        row.keys().hasOnly(['rowIndex', 'code', 'tt', 'chiTieu', 'khanhSon', 'khanhSonText', 'toanTinh', 'toanTinhText', 'isPercent']) &&
+        row.rowIndex is int &&
+        row.code is string && row.code.size() <= 64 &&
+        row.tt is string && row.tt.size() <= 32 &&
+        row.chiTieu is string && row.chiTieu.size() <= 300 &&
+        row.khanhSon is number &&
+        row.khanhSonText is string && row.khanhSonText.size() <= 64 &&
+        row.toanTinh is number &&
+        row.toanTinhText is string && row.toanTinhText.size() <= 64 &&
+        row.isPercent is bool;
+    }
+
+    function isValidTomTatRow(row) {
+      return row is map &&
+        row.keys().hasAll([
+          'id', 'stt', 'codeRef', 'chiTieuChuyenMon', 'unit',
+          'ngayHomNay', 'soHomTruoc', 'soDauThangAbs', 'soDauThangPct',
+          'soDauNamAbs', 'soDauNamPct', 'soKeHoachQuyPct', 'soKeHoachNamPct',
+          'khQuyNay', 'khThangNay', 'khNamNay', 'thNamTruoc', 'thQuyTruoc', 'thThangTruoc'
+        ]) &&
+        row.keys().hasOnly([
+          'id', 'stt', 'codeRef', 'chiTieuChuyenMon', 'unit', 'isPercentRow', 'inverseGood',
+          'ngayHomNay', 'soHomTruoc', 'soDauThangAbs', 'soDauThangPct',
+          'soDauNamAbs', 'soDauNamPct', 'soKeHoachQuyPct', 'soKeHoachNamPct',
+          'khQuyNay', 'khThangNay', 'khNamNay', 'thNamTruoc', 'thQuyTruoc', 'thThangTruoc'
+        ]) &&
+        row.id is string && row.id.size() >= 1 && row.id.size() <= 64 &&
+        row.stt is int &&
+        row.codeRef is string && row.codeRef.size() <= 64 &&
+        row.chiTieuChuyenMon is string && row.chiTieuChuyenMon.size() >= 1 && row.chiTieuChuyenMon.size() <= 200 &&
+        row.unit in ['Triệu đồng', '%', 'Khách hàng', 'Hệ số'] &&
+        (!row.keys().hasAny(['isPercentRow']) || row.isPercentRow is bool) &&
+        (!row.keys().hasAny(['inverseGood']) || row.inverseGood is bool) &&
+        row.ngayHomNay is number &&
+        row.soHomTruoc is number &&
+        row.soDauThangAbs is number &&
+        row.soDauThangPct is number &&
+        row.soDauNamAbs is number &&
+        row.soDauNamPct is number &&
+        row.soKeHoachQuyPct is number &&
+        row.soKeHoachNamPct is number &&
+        row.khQuyNay is number &&
+        row.khThangNay is number &&
+        row.khNamNay is number &&
+        row.thNamTruoc is number &&
+        row.thQuyTruoc is number &&
+        row.thThangTruoc is number;
+    }
+
+    function isValidSnapshotRecord(data, snapshotId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'fileName', 'reportDate', 'titleLine',
+          'fxLine', 'syncedAt', 'sourcePath', 'detailRows', 'tomTatRows',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'fileName', 'reportDate', 'titleLine',
+          'fxLine', 'syncedAt', 'sourcePath', 'detailRows', 'tomTatRows',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == snapshotId &&
+        isOwner(data) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200 &&
+        data.reportDate is string && data.reportDate.size() >= 6 && data.reportDate.size() <= 32 &&
+        data.titleLine is string && data.titleLine.size() <= 300 &&
+        data.fxLine is string && data.fxLine.size() <= 200 &&
+        data.syncedAt is string && data.syncedAt.size() <= 64 &&
+        data.sourcePath is string && data.sourcePath.size() <= 300 &&
+        data.detailRows is list && data.detailRows.size() >= 1 && data.detailRows.size() <= 1500 &&
+        isValidDetailRow(data.detailRows[0]) &&
+        data.tomTatRows is list && data.tomTatRows.size() >= 1 && data.tomTatRows.size() <= 100 &&
+        isValidTomTatRow(data.tomTatRows[0]) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDriveSyncConfig(cfg) {
+      return cfg is map &&
+        cfg.keys().hasAll(['scriptUrl', 'apiToken', 'autoSyncEnabled', 'autoSyncTime', 'driveFolderPath', 'lastSyncAt', 'lastSyncedFileName']) &&
+        cfg.keys().hasOnly(['scriptUrl', 'apiToken', 'autoSyncEnabled', 'autoSyncTime', 'driveFolderPath', 'lastSyncAt', 'lastSyncedFileName']) &&
+        cfg.scriptUrl is string && cfg.scriptUrl.size() <= 500 &&
+        cfg.apiToken is string && cfg.apiToken.size() <= 256 &&
+        cfg.autoSyncEnabled is bool &&
+        cfg.autoSyncTime is string && cfg.autoSyncTime.size() <= 16 &&
+        cfg.driveFolderPath is string && cfg.driveFolderPath.size() <= 128 &&
+        (cfg.lastSyncAt == null || (cfg.lastSyncAt is string && cfg.lastSyncAt.size() <= 64)) &&
+        (cfg.lastSyncedFileName == null || (cfg.lastSyncedFileName is string && cfg.lastSyncedFileName.size() <= 200));
+    }
+
+    function isValidWorkspaceSettings(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'activeSnapshotId', 'periodMode',
+          'driveSyncConfig', 'seededInitialSnapshots', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'activeSnapshotId', 'periodMode',
+          'driveSyncConfig', 'seededInitialSnapshots', 'createdAt', 'updatedAt'
+        ]) &&
+        isOwner(data) &&
+        isValidId(data.activeSnapshotId) &&
+        data.periodMode in ['NGAY', 'THANG', 'QUY', 'BAN_NIEN', 'NAM'] &&
+        isValidDriveSyncConfig(data.driveSyncConfig) &&
+        data.seededInitialSnapshots is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExecutiveDirective(data, directiveId) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'code', 'codeRef', 'pillar', 'title',
+          'currentDiagnosis', 'quantitativeTarget', 'actionPlan',
+          'assignedUnit', 'deadline', 'priority', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerUid', 'code', 'codeRef', 'pillar', 'title',
+          'currentDiagnosis', 'quantitativeTarget', 'actionPlan',
+          'assignedUnit', 'deadline', 'priority', 'status',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == directiveId &&
+        isOwner(data) &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 32 &&
+        data.codeRef is string && data.codeRef.size() <= 64 &&
+        data.pillar is string && data.pillar.size() <= 120 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 300 &&
+        data.currentDiagnosis is string && data.currentDiagnosis.size() <= 2000 &&
+        data.quantitativeTarget is string && data.quantitativeTarget.size() <= 1000 &&
+        data.actionPlan is string && data.actionPlan.size() <= 2000 &&
+        data.assignedUnit is string && data.assignedUnit.size() <= 200 &&
+        data.deadline is string && data.deadline.size() <= 32 &&
+        data.priority in ['Trọng tâm cấp bách', 'Ưu tiên cao', 'Theo dõi định kỳ'] &&
+        data.status in ['Đang triển khai', 'Đạt tiến độ', 'Cần đôn đốc'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /snapshots/{snapshotId} {
+      allow get: if isAuthorizedAdmin() && isValidId(snapshotId) && isOwner(existing());
+      allow list: if isAuthorizedAdmin() && isOwner(existing());
+      allow create: if isAuthorizedAdmin() &&
+        isValidId(snapshotId) &&
+        isValidSnapshotRecord(incoming(), snapshotId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAuthorizedAdmin() &&
+        isValidId(snapshotId) &&
+        isValidSnapshotRecord(incoming(), snapshotId) &&
+        isOwner(existing()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['tomTatRows', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['detailRows', 'tomTatRows', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fileName', 'reportDate', 'titleLine', 'fxLine',
+            'syncedAt', 'sourcePath', 'detailRows', 'tomTatRows', 'updatedAt'
+          ])
+        );
+      allow delete: if isAuthorizedAdmin() && isValidId(snapshotId) && isOwner(existing());
+    }
+
+    match /workspace_settings/{settingId} {
+      allow get: if isAuthorizedAdmin() && isValidId(settingId) && isOwner(existing());
+      allow list: if isAuthorizedAdmin() && isOwner(existing());
+      allow create: if isAuthorizedAdmin() &&
+        isValidId(settingId) &&
+        isValidWorkspaceSettings(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAuthorizedAdmin() &&
+        isValidId(settingId) &&
+        isValidWorkspaceSettings(incoming()) &&
+        isOwner(existing()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeSnapshotId', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['periodMode', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['driveSyncConfig', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['activeSnapshotId', 'driveSyncConfig', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeSnapshotId', 'periodMode', 'driveSyncConfig', 'seededInitialSnapshots', 'updatedAt'
+          ])
+        );
+      allow delete: if isAuthorizedAdmin() && isValidId(settingId) && isOwner(existing());
+    }
+
+    match /directives/{directiveId} {
+      allow get: if isAuthorizedAdmin() && isValidId(directiveId) && isOwner(existing());
+      allow list: if isAuthorizedAdmin() && isOwner(existing());
+      allow create: if isAuthorizedAdmin() &&
+        isValidId(directiveId) &&
+        isValidExecutiveDirective(incoming(), directiveId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAuthorizedAdmin() &&
+        isValidId(directiveId) &&
+        isValidExecutiveDirective(incoming(), directiveId) &&
+        isOwner(existing()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'codeRef', 'pillar', 'title', 'currentDiagnosis',
+            'quantitativeTarget', 'actionPlan', 'assignedUnit', 'deadline',
+            'priority', 'status', 'updatedAt'
+          ])
+        );
+      allow delete: if isAuthorizedAdmin() && isValidId(directiveId) && isOwner(existing());
+    }
+  }
+}
