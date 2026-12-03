@@ -140,6 +140,7 @@ export default function App() {
   const lastScheduledSlotRef = useRef<string>('');
   const seededDirectivesRef = useRef<boolean>(false);
   const cloudSeededRef = useRef<boolean>(false);
+  const driveSyncAbortRef = useRef<AbortController | null>(null);
 
   // Firebase Google Authentication listener
   useEffect(() => {
@@ -383,8 +384,12 @@ export default function App() {
         for (const oldId of cleanDuplicateIdsToReplace) {
           await deleteSnapshotFromFirestore(oldId);
         }
-        for (const snap of sortedIncoming) {
-          await saveSnapshotToFirestore(firebaseUser.uid, snap);
+        const FIRESTORE_CHUNK_SIZE = 5;
+        for (let i = 0; i < sortedIncoming.length; i += FIRESTORE_CHUNK_SIZE) {
+          const chunk = sortedIncoming.slice(i, i + FIRESTORE_CHUNK_SIZE);
+          await Promise.all(
+            chunk.map((snap) => saveSnapshotToFirestore(firebaseUser.uid, snap))
+          );
         }
         await saveWorkspaceSettingsPatch(
           firebaseUser.uid,
@@ -486,13 +491,28 @@ export default function App() {
     };
   };
 
+  const handleCancelDriveSync = () => {
+    driveSyncAbortRef.current?.abort();
+    driveSyncAbortRef.current = null;
+    setIsAutoSyncingDrive(false);
+  };
+
   const handleSyncFromDrive = async (
     overrideConfig?: DriveSyncConfig,
     source: 'manual' | 'auto' = 'manual'
   ): Promise<SyncDriveResult> => {
     const cfg = overrideConfig || driveSyncConfig;
+    driveSyncAbortRef.current?.abort();
+    const controller = new AbortController();
+    driveSyncAbortRef.current = controller;
     setIsAutoSyncingDrive(true);
     try {
+      const skipSnapshotIds = source === 'auto' ? loadDeletedSnapshotIds() : undefined;
+      const skipFileNames =
+        source === 'auto'
+          ? new Set(snapshotsRef.current.map((s) => s.fileName.trim()).filter(Boolean))
+          : undefined;
+
       const {
         snapshots: fetchedSnapshots,
         isLegacySingleFile,
@@ -500,8 +520,28 @@ export default function App() {
       } = await fetchAllSldhFromAppsScript(
         cfg.scriptUrl,
         cfg.apiToken,
-        cfg.driveFolderPath
+        cfg.driveFolderPath,
+        {
+          signal: controller.signal,
+          skipSnapshotIds,
+          skipFileNames,
+        }
       );
+
+      if (controller.signal.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+
+      if (fetchedSnapshots.length === 0) {
+        return {
+          totalFetched: 0,
+          appliedCount: 0,
+          appliedSnapshots: [],
+          flaggedCount: 0,
+          isLegacySingleFile,
+          skippedFiles,
+        };
+      }
 
       return await processIncomingSnapshots(
         fetchedSnapshots,
@@ -512,7 +552,10 @@ export default function App() {
         true
       );
     } finally {
-      setIsAutoSyncingDrive(false);
+      if (driveSyncAbortRef.current === controller) {
+        driveSyncAbortRef.current = null;
+        setIsAutoSyncingDrive(false);
+      }
     }
   };
 
@@ -585,7 +628,7 @@ export default function App() {
     setPendingConfirmation(null);
   };
 
-  // Auto-sync from Google Drive once right after sign-in when configured
+  // Auto-sync from Google Drive once right after cloud hydration (or short timeout fallback)
   useEffect(() => {
     if (!firebaseUser) {
       return;
@@ -598,10 +641,22 @@ export default function App() {
     ) {
       return;
     }
-    hasAutoSyncedRef.current = true;
-    handleSyncFromDrive(driveSyncConfig, 'auto').catch(() => {
-      // Silent background failure on auto-sync; user can retry with details in Dữ liệu tab
-    });
+
+    const triggerOnce = () => {
+      if (hasAutoSyncedRef.current) return;
+      hasAutoSyncedRef.current = true;
+      handleSyncFromDrive(driveSyncConfig, 'auto').catch(() => {
+        // Silent background failure on auto-sync; user can retry with details in Dữ liệu tab
+      });
+    };
+
+    if (isHydratedFromCloud) {
+      triggerOnce();
+      return;
+    }
+
+    const fallbackTimer = window.setTimeout(triggerOnce, 3000);
+    return () => window.clearTimeout(fallbackTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firebaseUser, isHydratedFromCloud]);
 
@@ -1018,6 +1073,7 @@ export default function App() {
             onDeleteSnapshot={handleDeleteSnapshot}
             onUpdateDriveSyncConfig={handleUpdateDriveSyncConfig}
             onSyncFromDrive={handleSyncFromDrive}
+            onCancelDriveSync={handleCancelDriveSync}
             onImportLocalFiles={handleImportLocalFiles}
           />
         )}

@@ -232,7 +232,7 @@ const base64ToArrayBuffer = (base64Input: string): ArrayBuffer => {
   return bytes.buffer;
 };
 
-const buildDriveSnapshotId = (fileName: string): string => {
+export const buildDriveSnapshotId = (fileName: string): string => {
   const normalizedKey = fileName
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -243,21 +243,60 @@ const buildDriveSnapshotId = (fileName: string): string => {
   return `sldh-drive-${normalizedKey || Date.now()}`;
 };
 
+const throwIfAborted = (signal?: AbortSignal) => {
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+};
+
+const DEFAULT_FETCH_TIMEOUT_MS = 25000;
+
 const callAppsScriptJson = async (
-  requestUrl: URL
+  requestUrl: URL,
+  externalSignal?: AbortSignal,
+  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS
 ): Promise<AppsScriptDriveResponse> => {
+  throwIfAborted(externalSignal);
+
+  const localController = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    localController.abort();
+  };
+  externalSignal?.addEventListener('abort', onExternalAbort, { once: true });
+
+  const timeoutId = window.setTimeout(() => {
+    timedOut = true;
+    localController.abort();
+  }, timeoutMs);
+
   // Keep request CORS-simple (no custom headers) so Apps Script 302 redirects succeed in browsers
   let response: Response;
   try {
     response = await fetch(requestUrl.toString(), {
       method: 'GET',
       redirect: 'follow',
+      signal: localController.signal,
     });
-  } catch {
+  } catch (err) {
+    if (externalSignal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    if (timedOut || (err instanceof Error && err.name === 'AbortError')) {
+      throw new Error(
+        'Kết nối Google Apps Script quá thời gian chờ (25 giây). Vui lòng thử lại hoặc kiểm tra lại Web App.'
+      );
+    }
     throw new Error(
       'Không thể kết nối tới Google Apps Script. Vui lòng kiểm tra kết nối mạng hoặc quyền truy cập "Bất kỳ ai" của Web App.'
     );
+  } finally {
+    window.clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
   }
+
+  throwIfAborted(externalSignal);
 
   const rawText = await response.text();
   let payload: AppsScriptDriveResponse;
@@ -295,11 +334,21 @@ const parseEntryToSnapshot = (
   };
 };
 
+export interface FetchDriveOptions {
+  signal?: AbortSignal;
+  skipSnapshotIds?: Set<string>;
+  skipFileNames?: Set<string>;
+}
+
 export const fetchAllSldhFromAppsScript = async (
   scriptUrl: string,
   apiToken: string,
-  folderLabel = 'SOLIEU'
+  folderLabel = 'SOLIEU',
+  options?: FetchDriveOptions
 ): Promise<FetchAllDriveResult> => {
+  const signal = options?.signal;
+  throwIfAborted(signal);
+
   const trimmedUrl = scriptUrl.trim();
   if (!isValidAppsScriptUrl(trimmedUrl)) {
     throw new Error(
@@ -318,7 +367,8 @@ export const fetchAllSldhFromAppsScript = async (
     listUrl.searchParams.set('token', trimmedToken);
   }
 
-  const payload = await callAppsScriptJson(listUrl);
+  const payload = await callAppsScriptJson(listUrl, signal);
+  throwIfAborted(signal);
 
   // Case 1: Multi-file list returned by Apps Script
   if (Array.isArray(payload.files)) {
@@ -328,17 +378,40 @@ export const fetchAllSldhFromAppsScript = async (
       );
     }
 
+    const entriesToFetch = payload.files.filter((entry) => {
+      const name = (entry.fileName || '').trim();
+      if (!name) return true;
+      if (options?.skipFileNames?.has(name)) {
+        return false;
+      }
+      if (options?.skipSnapshotIds?.has(buildDriveSnapshotId(name))) {
+        return false;
+      }
+      return true;
+    });
+
+    if (entriesToFetch.length === 0) {
+      return {
+        snapshots: [],
+        updatedAt: payload.updatedAt,
+        isLegacySingleFile: false,
+        skippedFiles: [],
+      };
+    }
+
     const snapshots: DailySldhSnapshot[] = [];
     const skippedFiles: string[] = [];
 
     // Fetch missing base64 content in concurrency batches of 3 to stay well within browser/Apps Script limits
     const BATCH_SIZE = 3;
-    for (let i = 0; i < payload.files.length; i += BATCH_SIZE) {
-      const batch = payload.files.slice(i, i + BATCH_SIZE);
+    for (let i = 0; i < entriesToFetch.length; i += BATCH_SIZE) {
+      throwIfAborted(signal);
+      const batch = entriesToFetch.slice(i, i + BATCH_SIZE);
       const batchResults = await Promise.all(
         batch.map(async (entry) => {
           const entryFileName = entry.fileName || '';
           try {
+            throwIfAborted(signal);
             if (entry.base64 && entryFileName) {
               return {
                 snapshot: parseEntryToSnapshot(entryFileName, entry.base64, folderName),
@@ -360,7 +433,7 @@ export const fetchAllSldhFromAppsScript = async (
               fileUrl.searchParams.set('token', trimmedToken);
             }
 
-            const filePayload = await callAppsScriptJson(fileUrl);
+            const filePayload = await callAppsScriptJson(fileUrl, signal);
             const resolvedName = filePayload.fileName || entryFileName;
             if (!filePayload.base64 || !resolvedName) {
               return { snapshot: null, skipped: resolvedName || remoteFileId };
@@ -370,7 +443,10 @@ export const fetchAllSldhFromAppsScript = async (
               snapshot: parseEntryToSnapshot(resolvedName, filePayload.base64, folderName),
               skipped: null,
             };
-          } catch {
+          } catch (err) {
+            if (err instanceof Error && err.name === 'AbortError') {
+              throw err;
+            }
             return { snapshot: null, skipped: entryFileName || 'unknown' };
           }
         })
@@ -384,6 +460,8 @@ export const fetchAllSldhFromAppsScript = async (
         }
       }
     }
+
+    throwIfAborted(signal);
 
     if (snapshots.length === 0) {
       throw new Error(

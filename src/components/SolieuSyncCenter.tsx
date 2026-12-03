@@ -10,6 +10,7 @@ import {
   KeyRound,
   Link2,
   RefreshCw,
+  Square,
   Upload,
 } from 'lucide-react';
 import {
@@ -52,6 +53,7 @@ interface SolieuSyncCenterProps {
     overrideConfig?: DriveSyncConfig,
     source?: 'manual' | 'auto'
   ) => Promise<SyncDriveResult>;
+  onCancelDriveSync: () => void;
   onImportLocalFiles: (files: File[]) => Promise<SyncDriveResult>;
 }
 
@@ -83,6 +85,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   onDeleteSnapshot,
   onUpdateDriveSyncConfig,
   onSyncFromDrive,
+  onCancelDriveSync,
   onImportLocalFiles,
 }) => {
   const [scriptUrl, setScriptUrl] = useState<string>(driveSyncConfig.scriptUrl);
@@ -266,6 +269,10 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
         parts.join(' ') || `Đã kiểm tra thư mục ${nextConfig.driveFolderPath} trên Google Drive.`
       );
     } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        setSyncMessage('Đã dừng đồng bộ dữ liệu từ Google Drive.');
+        return;
+      }
       const msg =
         err instanceof Error
           ? err.message
@@ -729,18 +736,40 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-neutral-200">
-                  <button
-                    type="button"
-                    onClick={() => void handleSyncDriveNow()}
-                    disabled={busy}
-                    className="flex-1 min-w-[180px] py-2 px-4 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
-                    <span>{isSyncing || isAutoSyncingDrive ? 'Đang tải từ Google Drive...' : 'Đồng bộ từ Drive ngay'}</span>
-                  </button>
+                  {isSyncing || isAutoSyncingDrive ? (
+                    <>
+                      <div className="flex-1 min-w-[180px] py-2 px-4 text-xs font-semibold text-white bg-[#0E7C47]/85 rounded-lg flex items-center justify-center gap-2">
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Đang tải từ Google Drive...</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onCancelDriveSync();
+                          setIsSyncing(false);
+                          setSyncError(null);
+                          setSyncMessage('Đã dừng đồng bộ dữ liệu từ Google Drive.');
+                        }}
+                        className="px-4 py-2 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#B91C1C] rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Square className="w-3 h-3 fill-current" />
+                        <span>Dừng</span>
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void handleSyncDriveNow()}
+                      disabled={busy}
+                      className="flex-1 min-w-[180px] py-2 px-4 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Đồng bộ từ Drive ngay</span>
+                    </button>
+                  )}
                   <button
                     type="submit"
-                    disabled={busy}
+                    disabled={isSavingConfig || isUploadingFiles}
                     className="px-4 py-2 text-xs font-medium text-neutral-800 bg-white border border-neutral-300 hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
                   >
                     {isSavingConfig ? 'Đang lưu...' : 'Lưu cấu hình'}
