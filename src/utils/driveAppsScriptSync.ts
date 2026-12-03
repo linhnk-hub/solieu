@@ -9,6 +9,7 @@ export const DEFAULT_APPS_SCRIPT_URL =
 const DRIVE_SYNC_CONFIG_KEY = 'solieu4711_drive_sync_config_v1';
 const DRIVE_CONFIG_PENDING_SYNC_KEY = 'solieu4711_drive_config_pending_v1';
 const DRIVE_SNAPSHOTS_CACHE_KEY = 'solieu4711_drive_snapshots_v1';
+const DELETED_SNAPSHOT_IDS_KEY = 'solieu4711_deleted_snapshot_ids_v1';
 const MAX_CACHED_DRIVE_SNAPSHOTS = 5;
 const MAX_BASE64_BYTES = 25 * 1024 * 1024; // 25 MB safety ceiling
 
@@ -123,6 +124,40 @@ export const hasDriveConfigPendingSync = (): boolean => {
     return localStorage.getItem(DRIVE_CONFIG_PENDING_SYNC_KEY) === '1';
   } catch {
     return false;
+  }
+};
+
+export const loadDeletedSnapshotIds = (): Set<string> => {
+  try {
+    const raw = localStorage.getItem(DELETED_SNAPSHOT_IDS_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? new Set(parsed.filter((v): v is string => typeof v === 'string'))
+      : new Set();
+  } catch {
+    return new Set();
+  }
+};
+
+export const markSnapshotDeletedLocally = (snapshotId: string): void => {
+  try {
+    const current = loadDeletedSnapshotIds();
+    current.add(snapshotId);
+    localStorage.setItem(DELETED_SNAPSHOT_IDS_KEY, JSON.stringify(Array.from(current)));
+  } catch {
+    // Ignore storage failures
+  }
+};
+
+export const unmarkSnapshotDeletedLocally = (snapshotId: string): void => {
+  try {
+    const current = loadDeletedSnapshotIds();
+    if (current.delete(snapshotId)) {
+      localStorage.setItem(DELETED_SNAPSHOT_IDS_KEY, JSON.stringify(Array.from(current)));
+    }
+  } catch {
+    // Ignore storage failures
   }
 };
 

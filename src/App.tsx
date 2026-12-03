@@ -14,10 +14,13 @@ import {
   fetchLatestSldhFromAppsScript,
   hasDriveConfigPendingSync,
   loadCachedDriveSnapshots,
+  loadDeletedSnapshotIds,
   loadDriveSyncConfig,
+  markSnapshotDeletedLocally,
   saveCachedDriveSnapshots,
   saveDriveSyncConfig,
   setDriveConfigPendingSync,
+  unmarkSnapshotDeletedLocally,
 } from './utils/driveAppsScriptSync';
 import { getDayOfWeekInfo, normalizeVnDate } from './utils/dateUtils';
 import {
@@ -64,12 +67,13 @@ import {
 type ActiveTab = 'TOMTAT' | 'CHITIET' | 'PLANNING' | 'SOLIEU_SYNC';
 
 const getMergedInitialSnapshots = (): DailySldhSnapshot[] => {
+  const deletedIds = loadDeletedSnapshotIds();
   const cachedDrive = loadCachedDriveSnapshots();
   const initial = getInitialSnapshots();
   const seen = new Set<string>();
   const merged: DailySldhSnapshot[] = [];
   for (const snap of [...cachedDrive, ...initial]) {
-    if (!seen.has(snap.id)) {
+    if (!deletedIds.has(snap.id) && !seen.has(snap.id)) {
       seen.add(snap.id);
       merged.push(snap);
     }
@@ -106,8 +110,8 @@ export default function App() {
     getMergedInitialSnapshots()
   );
   const [activeSnapshotId, setActiveSnapshotId] = useState<string>(() => {
-    const cachedDrive = loadCachedDriveSnapshots();
-    return cachedDrive[0]?.id || 'sldh-301126';
+    const merged = getMergedInitialSnapshots();
+    return merged[0]?.id || 'none';
   });
   const [activeTab, setActiveTab] = useState<ActiveTab>('TOMTAT');
   const [periodMode, setPeriodMode] = useState<ReportingPeriodMode>('NGAY');
@@ -177,8 +181,11 @@ export default function App() {
     }
 
     const uid = firebaseUser.uid;
+    const unDeletedInitial = getInitialSnapshots().filter(
+      (s) => !loadDeletedSnapshotIds().has(s.id)
+    );
     const defaultSettings: WorkspaceSettingsDoc = {
-      activeSnapshotId: 'sldh-301126',
+      activeSnapshotId: unDeletedInitial[0]?.id || 'none',
       periodMode: 'NGAY',
       driveSyncConfig: loadDriveSyncConfig(),
       seededInitialSnapshots: true,
@@ -203,8 +210,15 @@ export default function App() {
         (items) => {
           setCloudWarning(null);
           setIsHydratedFromCloud(true);
-          if (items.length > 0 || cloudSeededRef.current) {
-            setSnapshots(items);
+          const deletedIds = loadDeletedSnapshotIds();
+          for (const item of items) {
+            if (deletedIds.has(item.id)) {
+              void deleteSnapshotFromFirestore(item.id).catch(() => {});
+            }
+          }
+          const visibleItems = items.filter((item) => !deletedIds.has(item.id));
+          if (visibleItems.length > 0 || cloudSeededRef.current || deletedIds.size > 0) {
+            setSnapshots(visibleItems);
           }
         },
         (err) => {
@@ -280,7 +294,7 @@ export default function App() {
 
       void initializeWorkspaceAndSeedIfNeeded(
         uid,
-        getInitialSnapshots(),
+        unDeletedInitial,
         defaultSettings
       )
         .then(() => {
@@ -321,6 +335,13 @@ export default function App() {
     setDriveConfigPendingSync(true);
     setDriveSyncConfig(updatedCfg);
     setActiveSnapshotId(snapshot.id);
+
+    unmarkSnapshotDeletedLocally(snapshot.id);
+    for (const oldId of duplicateIdsToReplace) {
+      if (oldId !== snapshot.id) {
+        markSnapshotDeletedLocally(oldId);
+      }
+    }
 
     const replaceSet = new Set(duplicateIdsToReplace);
     setSnapshots((prev) => {
@@ -377,9 +398,14 @@ export default function App() {
         (s) => s.id === snapshot.id || s.fileName === snapshot.fileName
       );
 
-      // On background auto-sync, avoid re-prompting if the exact same weekday file is already loaded
-      if (source === 'auto' && !isWeekend && isSameAlreadySyncedFile) {
-        return { status: 'applied', snapshot };
+      // On background auto-sync, do not resurrect files the user explicitly deleted or re-prompt for already-loaded weekday files
+      if (source === 'auto') {
+        if (loadDeletedSnapshotIds().has(snapshot.id)) {
+          return { status: 'applied', snapshot };
+        }
+        if (!isWeekend && isSameAlreadySyncedFile) {
+          return { status: 'applied', snapshot };
+        }
       }
 
       if (isDuplicateDate || isWeekend) {
@@ -541,6 +567,7 @@ export default function App() {
   };
 
   const handleDeleteSnapshot = async (snapshotId: string) => {
+    markSnapshotDeletedLocally(snapshotId);
     const remaining = snapshots.filter((s) => s.id !== snapshotId);
     const nextActiveId =
       activeSnapshotId === snapshotId
@@ -861,6 +888,12 @@ export default function App() {
           />
         )}
       </main>
+
+      <footer className="bg-white border-t border-neutral-200 mt-auto">
+        <div className="max-w-[1440px] mx-auto px-6 py-4 text-center text-xs text-neutral-500">
+          © 2026 solieu.online
+        </div>
+      </footer>
 
       <IncomingDataConfirmModal
         pending={pendingConfirmation}

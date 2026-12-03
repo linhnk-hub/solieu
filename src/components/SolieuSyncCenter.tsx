@@ -3,11 +3,9 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock,
   Eye,
   EyeOff,
   FileSpreadsheet,
-  FolderSync,
   KeyRound,
   Link2,
   RefreshCw,
@@ -180,19 +178,16 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Panel: Nhật ký dữ liệu */}
-          <div className="lg:col-span-7 bg-white border border-neutral-200 rounded-xl overflow-hidden flex flex-col">
-            <div className="p-5 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3 bg-[#F8F9FA]">
-              <div className="flex items-center gap-2.5">
-                <FolderSync className="w-5 h-5 text-[#A61C3C] shrink-0" />
-                <h3 className="text-sm font-bold text-neutral-900">
-                  Nhật ký dữ liệu
-                </h3>
-              </div>
+          <div className="lg:col-span-7 bg-white border border-neutral-200 rounded-xl overflow-hidden flex flex-col h-full">
+            <div className="px-5 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3 bg-[#F8F9FA]">
+              <h3 className="text-base font-bold text-neutral-900">
+                Nhật ký dữ liệu
+              </h3>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto flex-1">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-semibold text-neutral-600">
@@ -284,7 +279,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             </div>
 
             {/* Pagination Bar (10 rows per page) */}
-            <div className="px-5 py-3 bg-[#F8F9FA] border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-600">
+            <div className="mt-auto px-5 py-3 bg-[#F8F9FA] border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-600">
               <div>
                 Hiển thị <strong className="font-mono text-neutral-900">{startItem}–{endItem}</strong> trên tổng số{' '}
                 <strong className="font-mono text-neutral-900">{snapshots.length}</strong> kỳ (10 dòng/trang)
@@ -327,20 +322,23 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
           </div>
 
           {/* Right Panel: Automated Google Drive Sync */}
-          <div className="lg:col-span-5 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-6 flex flex-col justify-between space-y-4">
-            <form onSubmit={(e) => void handleSaveSchedule(e)} className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-base font-bold text-neutral-900">
-                  Đồng bộ dữ liệu tự động
-                </h3>
-                {driveSyncConfig.lastSyncedFileName && (
-                  <span className="font-mono text-[11px] text-[#0E7C47]">
-                    Đã nạp: {driveSyncConfig.lastSyncedFileName} ({driveSyncConfig.lastSyncAt})
-                  </span>
-                )}
-              </div>
+          <div className="lg:col-span-5 bg-[#F8F9FA] border border-neutral-200 rounded-xl overflow-hidden flex flex-col h-full">
+            <div className="px-5 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2 bg-[#F8F9FA]">
+              <h3 className="text-base font-bold text-neutral-900">
+                Đồng bộ dữ liệu tự động
+              </h3>
+              {driveSyncConfig.lastSyncedFileName && (
+                <span className="font-mono text-[11px] text-[#0E7C47]">
+                  Đã nạp: {driveSyncConfig.lastSyncedFileName} ({driveSyncConfig.lastSyncAt})
+                </span>
+              )}
+            </div>
 
-              <div className="space-y-3 text-xs">
+            <form
+              onSubmit={(e) => void handleSaveSchedule(e)}
+              className="p-6 flex-1 flex flex-col justify-between space-y-4"
+            >
+              <div className="space-y-4 text-xs">
                 <div>
                   <label className="block text-neutral-600 mb-1">
                     Đường dẫn Google Apps Script Web App
@@ -394,15 +392,12 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
 
                   <div className="sm:col-span-3">
                     <label className="block text-neutral-600 mb-1">Giờ tự đồng bộ</label>
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                      <input
-                        type="time"
-                        value={localTime}
-                        onChange={(e) => setLocalTime(e.target.value)}
-                        className="w-full px-2 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
-                      />
-                    </div>
+                    <input
+                      type="time"
+                      value={localTime}
+                      onChange={(e) => setLocalTime(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                    />
                   </div>
                 </div>
 
@@ -417,8 +412,9 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                     <span>Tự động tải file mới nhất khi mở web và theo giờ hàng ngày</span>
                   </label>
                 </div>
+              </div>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-neutral-200">
+              <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-neutral-200 mt-auto">
                   <button
                     type="button"
                     onClick={() => void handleSyncDriveNow()}
@@ -435,7 +431,6 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                   >
                     {isSavingConfig ? 'Đang lưu...' : 'Lưu cấu hình'}
                   </button>
-                </div>
               </div>
             </form>
           </div>
