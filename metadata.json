@@ -1,6 +1,6 @@
 {
-  "name": "SOLIEU4711",
-  "description": "Bảng báo cáo số liệu điều hành tổng quát (Tổng quan) và số liệu điều hành chi tiết (Chi tiết) Agribank Chi nhánh Khánh Sơn (4711), phân tích tài chính, lập kế hoạch và theo dõi định kỳ tháng, quý, bán niên, cả năm.",
+  "name": "SOLIEU",
+  "description": "SOLIEU",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
