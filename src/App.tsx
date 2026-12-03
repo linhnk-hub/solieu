@@ -80,6 +80,11 @@ const getMergedInitialSnapshots = (): DailySldhSnapshot[] => {
       merged.push(snap);
     }
   }
+  merged.sort((a, b) => {
+    const ta = parseVnDate(a.reportDate)?.getTime() || 0;
+    const tb = parseVnDate(b.reportDate)?.getTime() || 0;
+    return tb - ta;
+  });
   return merged;
 };
 
@@ -141,18 +146,22 @@ export default function App() {
   const seededDirectivesRef = useRef<boolean>(false);
   const cloudSeededRef = useRef<boolean>(false);
   const driveSyncAbortRef = useRef<AbortController | null>(null);
+  const hasUserSelectedSnapshotInSessionRef = useRef<boolean>(false);
 
   // Firebase Google Authentication listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
+        const freshMerged = getMergedInitialSnapshots();
         setFirebaseUser(null);
-        setSnapshots(getMergedInitialSnapshots());
+        setSnapshots(freshMerged);
+        setActiveSnapshotId(freshMerged[0]?.id || 'none');
         setIsHydratedFromCloud(false);
         setCloudWarning(null);
         hasAutoSyncedRef.current = false;
         seededDirectivesRef.current = false;
         cloudSeededRef.current = false;
+        hasUserSelectedSnapshotInSessionRef.current = false;
         setAuthReady(true);
         return;
       }
@@ -221,6 +230,10 @@ export default function App() {
           const visibleItems = items.filter((item) => !deletedIds.has(item.id));
           if (visibleItems.length > 0 || cloudSeededRef.current || deletedIds.size > 0) {
             setSnapshots(visibleItems);
+            saveCachedDriveSnapshots(visibleItems);
+            if (!hasUserSelectedSnapshotInSessionRef.current) {
+              setActiveSnapshotId(visibleItems[0]?.id || 'none');
+            }
           }
         },
         (err) => {
@@ -234,9 +247,6 @@ export default function App() {
           if (!settings) return;
           if (settings.seededInitialSnapshots) {
             cloudSeededRef.current = true;
-          }
-          if (settings.activeSnapshotId) {
-            setActiveSnapshotId(settings.activeSnapshotId);
           }
           if (settings.periodMode) {
             setPeriodMode(settings.periodMode);
@@ -740,6 +750,7 @@ export default function App() {
     snapshots.find((s) => s.id === activeSnapshotId) || snapshots[0] || null;
 
   const handleSelectSnapshot = (snap: DailySldhSnapshot) => {
+    hasUserSelectedSnapshotInSessionRef.current = true;
     setSnapshots((prev) => {
       const exists = prev.some((s) => s.id === snap.id);
       return exists ? prev.map((s) => (s.id === snap.id ? snap : s)) : [snap, ...prev];
