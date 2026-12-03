@@ -1,10 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, LogOut, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronDown,
+  FileSpreadsheet,
+  FileText,
+  LogOut,
+  X,
+} from 'lucide-react';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   buildTomTatFromDetailRows,
   DailySldhSnapshot,
-  exportTwoSheetSldhWorkbook,
   getInitialSnapshots,
   parseDailySldhExcelBuffer,
   ReportingPeriodMode,
@@ -126,6 +132,9 @@ export default function App() {
   const [highlightedCode, setHighlightedCode] = useState<string | null>(null);
   const [directives, setDirectives] = useState<KhanhSonDirective[]>(INITIAL_KHANHSON_DIRECTIVES);
   const [isHydratedFromCloud, setIsHydratedFromCloud] = useState<boolean>(false);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState<boolean>(false);
+  const [isExportingType, setIsExportingType] = useState<'excel' | 'pdf' | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [driveSyncConfig, setDriveSyncConfig] = useState<DriveSyncConfig>(() =>
     loadDriveSyncConfig()
@@ -884,9 +893,56 @@ export default function App() {
     setActiveTab('CHITIET');
   };
 
-  const handleExportExcel = () => {
-    if (!activeSnapshot) return;
-    exportTwoSheetSldhWorkbook(activeSnapshot, periodMode, snapshots);
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(ev.target as Node)) {
+        setIsExportMenuOpen(false);
+      }
+    };
+    const handleEscape = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setIsExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isExportMenuOpen]);
+
+  const exportBaseName = (() => {
+    const raw = activeSnapshot?.reportDate || '';
+    const m = raw.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) return `solieu_${m[1].padStart(2, '0')}${m[2].padStart(2, '0')}${m[3]}`;
+    const digits = raw.replace(/\D/g, '');
+    return `solieu_${digits || 'baocao'}`;
+  })();
+
+  const handleExportExcel = async () => {
+    if (!activeSnapshot || isExportingType) return;
+    setIsExportMenuOpen(false);
+    setIsExportingType('excel');
+    try {
+      const { exportStyledSldhExcel } = await import('./utils/reportExporter');
+      await exportStyledSldhExcel(activeSnapshot, periodMode, snapshots);
+    } finally {
+      setIsExportingType(null);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (!activeSnapshot || isExportingType) return;
+    setIsExportMenuOpen(false);
+    setIsExportingType('pdf');
+    try {
+      const { exportStyledSldhPdf } = await import('./utils/reportExporter');
+      await exportStyledSldhPdf(activeSnapshot, periodMode, snapshots);
+    } finally {
+      setIsExportingType(null);
+    }
   };
 
   const handleSignOut = async () => {
@@ -975,14 +1031,69 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleExportExcel}
-              disabled={!activeSnapshot}
-              className="px-4 py-2 text-xs font-semibold text-[#A61C3C] bg-white hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              Xuất file
-            </button>
+            <div className="relative" ref={exportMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                disabled={!activeSnapshot || isExportingType !== null}
+                aria-expanded={isExportMenuOpen}
+                aria-haspopup="menu"
+                className="px-4 py-2 text-xs font-semibold text-[#A61C3C] bg-white hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>
+                  {isExportingType === 'excel'
+                    ? 'Đang xuất Excel...'
+                    : isExportingType === 'pdf'
+                      ? 'Đang xuất PDF...'
+                      : 'Xuất file'}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+
+              {isExportMenuOpen && activeSnapshot && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-2 w-64 bg-white text-neutral-900 border border-neutral-200 rounded-xl shadow-xl py-1.5 z-50"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportExcel()}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-[#F8F9FA] flex items-start gap-3 transition-colors cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-[#0E7C47] shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-neutral-900">
+                        Xuất file Excel (.xlsx)
+                      </div>
+                      <div className="text-[11px] font-mono text-neutral-500 truncate">
+                        {exportBaseName}.xlsx
+                      </div>
+                    </div>
+                  </button>
+
+                  <div className="my-1 border-t border-neutral-100" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportPdf()}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-[#F8F9FA] flex items-start gap-3 transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4 text-[#A61C3C] shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-neutral-900">
+                        Xuất báo cáo PDF (.pdf)
+                      </div>
+                      <div className="text-[11px] font-mono text-neutral-500 truncate">
+                        {exportBaseName}.pdf
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => void handleSignOut()}

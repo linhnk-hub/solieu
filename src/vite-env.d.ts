@@ -10,3 +10,12 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+declare module 'pdfmake/build/fonts/Roboto' {
+  const robotoFont: {
+    vfs: Record<string, string | { data: string; encoding?: string }>;
+    fonts: Record<string, Record<string, string>>;
+  };
+  export = robotoFont;
+}
+
