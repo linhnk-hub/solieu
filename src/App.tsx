@@ -11,7 +11,7 @@ import {
 } from './utils/sldhParserAndAggregator';
 import {
   DriveSyncConfig,
-  fetchLatestSldhFromAppsScript,
+  fetchAllSldhFromAppsScript,
   hasDriveConfigPendingSync,
   loadCachedDriveSnapshots,
   loadDeletedSnapshotIds,
@@ -22,7 +22,7 @@ import {
   setDriveConfigPendingSync,
   unmarkSnapshotDeletedLocally,
 } from './utils/driveAppsScriptSync';
-import { getDayOfWeekInfo, normalizeVnDate } from './utils/dateUtils';
+import { getDayOfWeekInfo, normalizeVnDate, parseVnDate } from './utils/dateUtils';
 import {
   ALLOWED_ADMIN_EMAIL,
   auth,
@@ -62,6 +62,7 @@ import { WeeklyDateSelector } from './components/WeeklyDateSelector';
 import {
   IncomingConfirmationState,
   IncomingDataConfirmModal,
+  IncomingFlaggedItem,
 } from './components/IncomingDataConfirmModal';
 
 type ActiveTab = 'TOMTAT' | 'CHITIET' | 'PLANNING' | 'SOLIEU_SYNC';
@@ -130,9 +131,8 @@ export default function App() {
   snapshotsRef.current = snapshots;
 
   const pendingCommitContextRef = useRef<{
-    snapshot: DailySldhSnapshot;
+    items: IncomingFlaggedItem[];
     config: DriveSyncConfig;
-    duplicateIdsToReplace: string[];
   } | null>(null);
 
   const hasAutoSyncedRef = useRef<boolean>(false);
@@ -320,48 +320,70 @@ export default function App() {
     seededInitialSnapshots: true,
   });
 
-  const commitIncomingSnapshot = async (
-    snapshot: DailySldhSnapshot,
+  const commitIncomingBatch = async (
+    incomingSnapshots: DailySldhSnapshot[],
     cfg: DriveSyncConfig,
     duplicateIdsToReplace: string[] = []
   ): Promise<void> => {
+    if (incomingSnapshots.length === 0) return;
+
+    const sortedIncoming = [...incomingSnapshots].sort((a, b) => {
+      const ta = parseVnDate(a.reportDate)?.getTime() || 0;
+      const tb = parseVnDate(b.reportDate)?.getTime() || 0;
+      return tb - ta;
+    });
+    const newestSnapshot = sortedIncoming[0];
+
     const now = new Date();
     const updatedCfg: DriveSyncConfig = {
       ...cfg,
       lastSyncAt: `${now.toLocaleDateString('vi-VN')} ${now.toTimeString().slice(0, 8)}`,
-      lastSyncedFileName: snapshot.fileName,
+      lastSyncedFileName:
+        sortedIncoming.length > 1
+          ? `${sortedIncoming.length} file (${newestSnapshot.fileName})`
+          : newestSnapshot.fileName,
     };
     saveDriveSyncConfig(updatedCfg);
     setDriveConfigPendingSync(true);
     setDriveSyncConfig(updatedCfg);
-    setActiveSnapshotId(snapshot.id);
+    setActiveSnapshotId(newestSnapshot.id);
 
-    unmarkSnapshotDeletedLocally(snapshot.id);
-    for (const oldId of duplicateIdsToReplace) {
-      if (oldId !== snapshot.id) {
-        markSnapshotDeletedLocally(oldId);
-      }
+    const incomingIdSet = new Set(sortedIncoming.map((s) => s.id));
+    for (const snap of sortedIncoming) {
+      unmarkSnapshotDeletedLocally(snap.id);
+    }
+    const cleanDuplicateIdsToReplace = duplicateIdsToReplace.filter(
+      (id) => !incomingIdSet.has(id)
+    );
+    for (const oldId of cleanDuplicateIdsToReplace) {
+      markSnapshotDeletedLocally(oldId);
     }
 
-    const replaceSet = new Set(duplicateIdsToReplace);
+    const replaceSet = new Set(cleanDuplicateIdsToReplace);
     setSnapshots((prev) => {
-      const filtered = prev.filter((s) => s.id !== snapshot.id && !replaceSet.has(s.id));
-      const next = [snapshot, ...filtered];
+      const filtered = prev.filter(
+        (s) => !incomingIdSet.has(s.id) && !replaceSet.has(s.id)
+      );
+      const next = [...sortedIncoming, ...filtered].sort((a, b) => {
+        const ta = parseVnDate(a.reportDate)?.getTime() || 0;
+        const tb = parseVnDate(b.reportDate)?.getTime() || 0;
+        return tb - ta;
+      });
       saveCachedDriveSnapshots(next);
       return next;
     });
 
     if (firebaseUser) {
       try {
-        for (const oldId of duplicateIdsToReplace) {
-          if (oldId !== snapshot.id) {
-            await deleteSnapshotFromFirestore(oldId);
-          }
+        for (const oldId of cleanDuplicateIdsToReplace) {
+          await deleteSnapshotFromFirestore(oldId);
         }
-        await saveSnapshotToFirestore(firebaseUser.uid, snapshot);
+        for (const snap of sortedIncoming) {
+          await saveSnapshotToFirestore(firebaseUser.uid, snap);
+        }
         await saveWorkspaceSettingsPatch(
           firebaseUser.uid,
-          { activeSnapshotId: snapshot.id, driveSyncConfig: updatedCfg },
+          { activeSnapshotId: newestSnapshot.id, driveSyncConfig: updatedCfg },
           getFallbackSettingsDoc()
         );
         setDriveConfigPendingSync(false);
@@ -379,68 +401,112 @@ export default function App() {
     const cfg = overrideConfig || driveSyncConfig;
     setIsAutoSyncingDrive(true);
     try {
-      const { snapshot } = await fetchLatestSldhFromAppsScript(
+      const {
+        snapshots: fetchedSnapshots,
+        isLegacySingleFile,
+        skippedFiles,
+      } = await fetchAllSldhFromAppsScript(
         cfg.scriptUrl,
         cfg.apiToken,
         cfg.driveFolderPath
       );
 
-      const normalizedIncomingDate = normalizeVnDate(snapshot.reportDate);
-      const currentSnapshots = snapshotsRef.current;
-      const duplicateMatches = currentSnapshots.filter(
-        (s) => normalizeVnDate(s.reportDate) === normalizedIncomingDate
-      );
-      const isDuplicateDate = duplicateMatches.length > 0;
-      const dayInfo = getDayOfWeekInfo(snapshot.reportDate);
-      const isWeekend = dayInfo.isWeekend;
+      const sortedFetched = [...fetchedSnapshots].sort((a, b) => {
+        const ta = parseVnDate(a.reportDate)?.getTime() || 0;
+        const tb = parseVnDate(b.reportDate)?.getTime() || 0;
+        return tb - ta;
+      });
 
-      const isSameAlreadySyncedFile = duplicateMatches.some(
-        (s) => s.id === snapshot.id || s.fileName === snapshot.fileName
-      );
+      const deletedIds = loadDeletedSnapshotIds();
+      const workingSnapshots = [...snapshotsRef.current];
+      const cleanToApply: DailySldhSnapshot[] = [];
+      const flaggedItems: IncomingFlaggedItem[] = [];
 
-      // On background auto-sync, do not resurrect files the user explicitly deleted or re-prompt for already-loaded weekday files
-      if (source === 'auto') {
-        if (loadDeletedSnapshotIds().has(snapshot.id)) {
-          return { status: 'applied', snapshot };
+      for (const snap of sortedFetched) {
+        if (source === 'auto' && deletedIds.has(snap.id)) {
+          continue;
         }
-        if (!isWeekend && isSameAlreadySyncedFile) {
-          return { status: 'applied', snapshot };
+
+        const normalizedIncomingDate = normalizeVnDate(snap.reportDate);
+        const duplicateMatches = workingSnapshots.filter(
+          (s) => normalizeVnDate(s.reportDate) === normalizedIncomingDate
+        );
+        const isDuplicateDate = duplicateMatches.length > 0;
+        const dayInfo = getDayOfWeekInfo(snap.reportDate);
+        const isWeekend = dayInfo.isWeekend;
+
+        const isSameAlreadySyncedFile = duplicateMatches.some(
+          (s) => s.id === snap.id || s.fileName === snap.fileName
+        );
+
+        if (source === 'auto' && !isWeekend && isSameAlreadySyncedFile) {
+          continue;
+        }
+
+        if (isDuplicateDate || isWeekend) {
+          const duplicateIdsToReplace = duplicateMatches
+            .map((d) => d.id)
+            .filter((id) => id !== snap.id);
+          flaggedItems.push({
+            snapshot: snap,
+            isDuplicateDate,
+            duplicateFiles: duplicateMatches.map((d) => d.fileName),
+            isWeekend,
+            dayLabel: dayInfo.dayLabel,
+            duplicateIdsToReplace,
+          });
+        } else {
+          cleanToApply.push(snap);
+          workingSnapshots.push(snap);
         }
       }
 
-      if (isDuplicateDate || isWeekend) {
-        const duplicateIdsToReplace = duplicateMatches
-          .map((d) => d.id)
-          .filter((id) => id !== snapshot.id);
+      if (cleanToApply.length > 0) {
+        await commitIncomingBatch(cleanToApply, cfg, []);
+      }
+
+      if (flaggedItems.length > 0) {
         pendingCommitContextRef.current = {
-          snapshot,
+          items: flaggedItems,
           config: cfg,
-          duplicateIdsToReplace,
         };
         setPendingConfirmation({
-          snapshot,
-          isDuplicateDate,
-          duplicateFiles: duplicateMatches.map((d) => d.fileName),
-          isWeekend,
-          dayLabel: dayInfo.dayLabel,
+          items: flaggedItems,
           isSaving: false,
         });
-        return { status: 'needs_confirmation', snapshot };
       }
 
-      await commitIncomingSnapshot(snapshot, cfg, []);
-      return { status: 'applied', snapshot };
+      return {
+        totalFetched: sortedFetched.length,
+        appliedCount: cleanToApply.length,
+        appliedSnapshots: cleanToApply,
+        flaggedCount: flaggedItems.length,
+        isLegacySingleFile,
+        skippedFiles,
+      };
     } finally {
       setIsAutoSyncingDrive(false);
     }
   };
 
-  const handleConfirmPendingIncoming = async () => {
+  const handleConfirmPendingIncoming = async (selectedIds: string[]) => {
     const ctx = pendingCommitContextRef.current;
     if (!ctx) return;
+    const selectedSet = new Set(selectedIds);
+    const chosenItems = ctx.items.filter((item) => selectedSet.has(item.snapshot.id));
+    if (chosenItems.length === 0) {
+      pendingCommitContextRef.current = null;
+      setPendingConfirmation(null);
+      return;
+    }
+
     setPendingConfirmation((prev) => (prev ? { ...prev, isSaving: true } : prev));
     try {
-      await commitIncomingSnapshot(ctx.snapshot, ctx.config, ctx.duplicateIdsToReplace);
+      const chosenSnapshots = chosenItems.map((i) => i.snapshot);
+      const duplicateIds = Array.from(
+        new Set(chosenItems.flatMap((i) => i.duplicateIdsToReplace))
+      );
+      await commitIncomingBatch(chosenSnapshots, ctx.config, duplicateIds);
     } finally {
       pendingCommitContextRef.current = null;
       setPendingConfirmation(null);
@@ -897,7 +963,7 @@ export default function App() {
 
       <IncomingDataConfirmModal
         pending={pendingConfirmation}
-        onConfirm={() => void handleConfirmPendingIncoming()}
+        onConfirmSelected={(selectedIds) => void handleConfirmPendingIncoming(selectedIds)}
         onCancel={handleCancelPendingIncoming}
       />
     </div>

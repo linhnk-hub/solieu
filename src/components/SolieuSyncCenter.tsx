@@ -21,8 +21,12 @@ export interface SaveConfigResult {
 }
 
 export interface SyncDriveResult {
-  status: 'applied' | 'needs_confirmation';
-  snapshot: DailySldhSnapshot;
+  totalFetched: number;
+  appliedCount: number;
+  appliedSnapshots: DailySldhSnapshot[];
+  flaggedCount: number;
+  isLegacySingleFile: boolean;
+  skippedFiles: string[];
 }
 
 interface SolieuSyncCenterProps {
@@ -129,15 +133,28 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
       const nextConfig = buildCurrentFormConfig();
       await onUpdateDriveSyncConfig(nextConfig);
       const res = await onSyncFromDrive(nextConfig, 'manual');
-      if (res.status === 'applied') {
-        setSyncMessage(
-          `Đã tải tự động file "${res.snapshot.fileName}" (Ngày số liệu: ${res.snapshot.reportDate}, ${res.snapshot.detailRows.length} dòng) từ thư mục ${nextConfig.driveFolderPath} trên Google Drive và cập nhật vào bảng báo cáo.`
-        );
-      } else {
-        setSyncMessage(
-          `Đã tải file "${res.snapshot.fileName}" (${res.snapshot.reportDate}). Vui lòng xác nhận ở hộp thoại để cập nhật vào hệ thống.`
+      const parts: string[] = [];
+      if (res.appliedCount > 0) {
+        parts.push(
+          `Đã đồng bộ ${res.appliedCount}/${res.totalFetched} file từ thư mục ${nextConfig.driveFolderPath} trên Google Drive.`
         );
       }
+      if (res.flaggedCount > 0) {
+        parts.push(
+          `${res.flaggedCount} file bị trùng ngày hoặc rơi vào Thứ 7/CN đang chờ xác nhận.`
+        );
+      }
+      if (res.skippedFiles.length > 0) {
+        parts.push(`Bỏ qua ${res.skippedFiles.length} file không đọc được (${res.skippedFiles.join(', ')}).`);
+      }
+      if (res.isLegacySingleFile) {
+        parts.push(
+          'Lưu ý: Apps Script hiện tại chỉ trả về 1 file. Để lấy toàn bộ file trong thư mục, hãy cập nhật code Google Apps Script (file google-apps-script/Code.gs).'
+        );
+      }
+      setSyncMessage(
+        parts.join(' ') || `Đã kiểm tra thư mục ${nextConfig.driveFolderPath} trên Google Drive.`
+      );
     } catch (err: unknown) {
       const msg =
         err instanceof Error
@@ -409,7 +426,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                       onChange={(e) => setLocalAuto(e.target.checked)}
                       className="accent-[#A61C3C]"
                     />
-                    <span>Tự động tải file mới nhất khi mở web và theo giờ hàng ngày</span>
+                    <span>Tự động đồng bộ toàn bộ file trong thư mục khi mở web và theo giờ hàng ngày</span>
                   </label>
                 </div>
               </div>

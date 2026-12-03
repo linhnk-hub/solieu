@@ -10,7 +10,7 @@ const DRIVE_SYNC_CONFIG_KEY = 'solieu4711_drive_sync_config_v1';
 const DRIVE_CONFIG_PENDING_SYNC_KEY = 'solieu4711_drive_config_pending_v1';
 const DRIVE_SNAPSHOTS_CACHE_KEY = 'solieu4711_drive_snapshots_v1';
 const DELETED_SNAPSHOT_IDS_KEY = 'solieu4711_deleted_snapshot_ids_v1';
-const MAX_CACHED_DRIVE_SNAPSHOTS = 5;
+const MAX_CACHED_DRIVE_SNAPSHOTS = 15;
 const MAX_BASE64_BYTES = 25 * 1024 * 1024; // 25 MB safety ceiling
 
 export interface DriveSyncConfig {
@@ -23,12 +23,28 @@ export interface DriveSyncConfig {
   lastSyncedFileName: string | null;
 }
 
+export interface AppsScriptDriveFileEntry {
+  id?: string;
+  fileId?: string;
+  fileName: string;
+  updatedAt?: string;
+  base64?: string;
+}
+
 export interface AppsScriptDriveResponse {
   ok: boolean;
   error?: string;
+  files?: AppsScriptDriveFileEntry[];
   fileName?: string;
   updatedAt?: string;
   base64?: string;
+}
+
+export interface FetchAllDriveResult {
+  snapshots: DailySldhSnapshot[];
+  updatedAt?: string;
+  isLegacySingleFile: boolean;
+  skippedFiles: string[];
 }
 
 const getEnvScriptUrl = (): string => {
@@ -181,13 +197,19 @@ export const loadCachedDriveSnapshots = (): DailySldhSnapshot[] => {
 };
 
 export const saveCachedDriveSnapshots = (allSnapshots: DailySldhSnapshot[]): void => {
-  try {
-    const driveOnly = allSnapshots
-      .filter((snap) => snap.id.startsWith('sldh-drive-'))
-      .slice(0, MAX_CACHED_DRIVE_SNAPSHOTS);
-    localStorage.setItem(DRIVE_SNAPSHOTS_CACHE_KEY, JSON.stringify(driveOnly));
-  } catch {
-    // Ignore storage quota errors
+  const driveOnly = allSnapshots
+    .filter((snap) => snap.id.startsWith('sldh-drive-'))
+    .slice(0, MAX_CACHED_DRIVE_SNAPSHOTS);
+  for (let limit = driveOnly.length; limit >= 0; limit--) {
+    try {
+      localStorage.setItem(
+        DRIVE_SNAPSHOTS_CACHE_KEY,
+        JSON.stringify(driveOnly.slice(0, limit))
+      );
+      return;
+    } catch {
+      // Retry with fewer cached items if localStorage quota is tight
+    }
   }
 };
 
@@ -210,27 +232,18 @@ const base64ToArrayBuffer = (base64Input: string): ArrayBuffer => {
   return bytes.buffer;
 };
 
-export const fetchLatestSldhFromAppsScript = async (
-  scriptUrl: string,
-  apiToken: string,
-  folderLabel = 'SOLIEU'
-): Promise<{
-  snapshot: DailySldhSnapshot;
-  updatedAt?: string;
-}> => {
-  const trimmedUrl = scriptUrl.trim();
-  if (!isValidAppsScriptUrl(trimmedUrl)) {
-    throw new Error(
-      'Đường dẫn Web App chưa hợp lệ. Đường dẫn phải bắt đầu bằng https://script.google.com/...'
-    );
-  }
+const buildDriveSnapshotId = (fileName: string): string => {
+  const normalizedKey = fileName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 88);
+  return `sldh-drive-${normalizedKey || Date.now()}`;
+};
 
-  const trimmedToken = apiToken.trim();
-  const requestUrl = new URL(trimmedUrl);
-  if (trimmedToken) {
-    requestUrl.searchParams.set('token', trimmedToken);
-  }
-
+const callAppsScriptJson = async (
+  requestUrl: URL
+): Promise<AppsScriptDriveResponse> => {
   // Keep request CORS-simple (no custom headers) so Apps Script 302 redirects succeed in browsers
   let response: Response;
   try {
@@ -263,27 +276,150 @@ export const fetchLatestSldhFromAppsScript = async (
     throw new Error(payload.error || 'Google Apps Script trả về lỗi khi đọc thư mục SOLIEU.');
   }
 
-  if (!payload.base64 || !payload.fileName) {
-    throw new Error('Phản hồi từ Google Apps Script thiếu nội dung file Excel (base64/fileName).');
+  return payload;
+};
+
+const parseEntryToSnapshot = (
+  fileName: string,
+  base64: string,
+  folderLabel: string
+): DailySldhSnapshot => {
+  const buffer = base64ToArrayBuffer(base64);
+  const parsed = parseDailySldhExcelBuffer(buffer, fileName);
+  return {
+    ...parsed,
+    id: buildDriveSnapshotId(fileName),
+    sourcePath: `${folderLabel || 'SOLIEU'} / ${fileName}`,
+  };
+};
+
+export const fetchAllSldhFromAppsScript = async (
+  scriptUrl: string,
+  apiToken: string,
+  folderLabel = 'SOLIEU'
+): Promise<FetchAllDriveResult> => {
+  const trimmedUrl = scriptUrl.trim();
+  if (!isValidAppsScriptUrl(trimmedUrl)) {
+    throw new Error(
+      'Đường dẫn Web App chưa hợp lệ. Đường dẫn phải bắt đầu bằng https://script.google.com/...'
+    );
   }
 
-  const buffer = base64ToArrayBuffer(payload.base64);
-  const parsed = parseDailySldhExcelBuffer(buffer, payload.fileName);
+  const trimmedToken = apiToken.trim();
+  const folderName = folderLabel.trim() || 'SOLIEU';
 
-  const normalizedKey = payload.fileName
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 88);
+  const listUrl = new URL(trimmedUrl);
+  listUrl.searchParams.set('mode', 'all');
+  listUrl.searchParams.set('folder', folderName);
+  if (trimmedToken) {
+    listUrl.searchParams.set('token', trimmedToken);
+  }
 
-  const snapshot: DailySldhSnapshot = {
-    ...parsed,
-    id: `sldh-drive-${normalizedKey || Date.now()}`,
-    sourcePath: `${folderLabel || 'SOLIEU'} / ${payload.fileName}`,
-  };
+  const payload = await callAppsScriptJson(listUrl);
 
+  // Case 1: Multi-file list returned by Apps Script
+  if (Array.isArray(payload.files)) {
+    if (payload.files.length === 0) {
+      throw new Error(
+        `Không tìm thấy file Excel nào trong thư mục "${folderName}" trên Google Drive.`
+      );
+    }
+
+    const snapshots: DailySldhSnapshot[] = [];
+    const skippedFiles: string[] = [];
+
+    // Fetch missing base64 content in concurrency batches of 3 to stay well within browser/Apps Script limits
+    const BATCH_SIZE = 3;
+    for (let i = 0; i < payload.files.length; i += BATCH_SIZE) {
+      const batch = payload.files.slice(i, i + BATCH_SIZE);
+      const batchResults = await Promise.all(
+        batch.map(async (entry) => {
+          const entryFileName = entry.fileName || '';
+          try {
+            if (entry.base64 && entryFileName) {
+              return {
+                snapshot: parseEntryToSnapshot(entryFileName, entry.base64, folderName),
+                skipped: null,
+              };
+            }
+
+            const remoteFileId = entry.id || entry.fileId;
+            if (!remoteFileId) {
+              return { snapshot: null, skipped: entryFileName || 'unknown' };
+            }
+
+            const fileUrl = new URL(trimmedUrl);
+            fileUrl.searchParams.set('mode', 'file');
+            fileUrl.searchParams.set('fileId', remoteFileId);
+            fileUrl.searchParams.set('folder', folderName);
+            if (trimmedToken) {
+              fileUrl.searchParams.set('token', trimmedToken);
+            }
+
+            const filePayload = await callAppsScriptJson(fileUrl);
+            const resolvedName = filePayload.fileName || entryFileName;
+            if (!filePayload.base64 || !resolvedName) {
+              return { snapshot: null, skipped: resolvedName || remoteFileId };
+            }
+
+            return {
+              snapshot: parseEntryToSnapshot(resolvedName, filePayload.base64, folderName),
+              skipped: null,
+            };
+          } catch {
+            return { snapshot: null, skipped: entryFileName || 'unknown' };
+          }
+        })
+      );
+
+      for (const item of batchResults) {
+        if (item.snapshot) {
+          snapshots.push(item.snapshot);
+        } else if (item.skipped) {
+          skippedFiles.push(item.skipped);
+        }
+      }
+    }
+
+    if (snapshots.length === 0) {
+      throw new Error(
+        `Không đọc được nội dung file Excel nào trong thư mục "${folderName}".`
+      );
+    }
+
+    return {
+      snapshots,
+      updatedAt: payload.updatedAt,
+      isLegacySingleFile: false,
+      skippedFiles,
+    };
+  }
+
+  // Case 2: Legacy single-file response ({ ok: true, fileName, base64 })
+  if (!payload.base64 || !payload.fileName) {
+    throw new Error('Phản hồi từ Google Apps Script thiếu nội dung file Excel (files/base64).');
+  }
+
+  const snapshot = parseEntryToSnapshot(payload.fileName, payload.base64, folderName);
   return {
-    snapshot,
+    snapshots: [snapshot],
     updatedAt: payload.updatedAt,
+    isLegacySingleFile: true,
+    skippedFiles: [],
+  };
+};
+
+export const fetchLatestSldhFromAppsScript = async (
+  scriptUrl: string,
+  apiToken: string,
+  folderLabel = 'SOLIEU'
+): Promise<{
+  snapshot: DailySldhSnapshot;
+  updatedAt?: string;
+}> => {
+  const result = await fetchAllSldhFromAppsScript(scriptUrl, apiToken, folderLabel);
+  return {
+    snapshot: result.snapshots[0],
+    updatedAt: result.updatedAt,
   };
 };
