@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   query,
   serverTimestamp,
@@ -12,7 +13,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { getActiveDb, handleFirestoreError, OperationType } from '../firebase';
 import { RawSldhDetailRow } from '../data/khanhSonSldhData';
 import {
   DailySldhSnapshot,
@@ -120,7 +121,7 @@ export const subscribeSnapshots = (
   onError: (err: unknown) => void
 ): Unsubscribe => {
   const path = 'snapshots';
-  const q = query(collection(db, path), where('ownerUid', '==', uid));
+  const q = query(collection(getActiveDb(), path), where('ownerUid', '==', uid));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -154,7 +155,7 @@ export const saveSnapshotToFirestore = async (
 ): Promise<void> => {
   const safeId = sanitizeId(snap.id, `sldh-${Date.now()}`);
   const docPath = `snapshots/${safeId}`;
-  const docRef = doc(db, 'snapshots', safeId);
+  const docRef = doc(getActiveDb(), 'snapshots', safeId);
 
   const payloadBase = {
     fileName: clampStr(snap.fileName, 200, 'sldh.xlsx'),
@@ -192,7 +193,7 @@ export const updateSnapshotTomTatInFirestore = async (
   const safeId = sanitizeId(snapshotId);
   const docPath = `snapshots/${safeId}`;
   try {
-    await updateDoc(doc(db, 'snapshots', safeId), {
+    await updateDoc(doc(getActiveDb(), 'snapshots', safeId), {
       tomTatRows: sanitizeTomTatRows(tomTatRows),
       updatedAt: serverTimestamp(),
     });
@@ -209,7 +210,7 @@ export const updateSnapshotDetailsInFirestore = async (
   const safeId = sanitizeId(snapshotId);
   const docPath = `snapshots/${safeId}`;
   try {
-    await updateDoc(doc(db, 'snapshots', safeId), {
+    await updateDoc(doc(getActiveDb(), 'snapshots', safeId), {
       detailRows: sanitizeDetailRows(detailRows),
       tomTatRows: sanitizeTomTatRows(tomTatRows),
       updatedAt: serverTimestamp(),
@@ -223,7 +224,7 @@ export const deleteSnapshotFromFirestore = async (snapshotId: string): Promise<v
   const safeId = sanitizeId(snapshotId);
   const docPath = `snapshots/${safeId}`;
   try {
-    await deleteDoc(doc(db, 'snapshots', safeId));
+    await deleteDoc(doc(getActiveDb(), 'snapshots', safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, docPath);
   }
@@ -235,7 +236,7 @@ export const subscribeWorkspaceSettings = (
   onError: (err: unknown) => void
 ): Unsubscribe => {
   const path = 'workspace_settings';
-  const q = query(collection(db, path), where('ownerUid', '==', uid));
+  const q = query(collection(getActiveDb(), path), where('ownerUid', '==', uid));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -264,19 +265,23 @@ export const initializeWorkspaceAndSeedIfNeeded = async (
   initialSnapshots: DailySldhSnapshot[],
   defaultSettings: WorkspaceSettingsDoc
 ): Promise<void> => {
-  const settingsRef = doc(db, 'workspace_settings', 'main');
+  const settingsRef = doc(getActiveDb(), 'workspace_settings', 'main');
   try {
     const snap = await getDoc(settingsRef);
     if (snap.exists() && snap.data()?.seededInitialSnapshots === true) {
       return;
     }
 
-    const batch = writeBatch(db);
+    const existingSnapQuery = await getDocs(
+      query(collection(getActiveDb(), 'snapshots'), where('ownerUid', '==', uid))
+    );
+    const existingIds = new Set(existingSnapQuery.docs.map((d) => d.id));
+
+    const batch = writeBatch(getActiveDb());
     for (const item of initialSnapshots) {
       const safeId = sanitizeId(item.id);
-      const itemRef = doc(db, 'snapshots', safeId);
-      const existingSnap = await getDoc(itemRef);
-      if (!existingSnap.exists()) {
+      if (!existingIds.has(safeId)) {
+        const itemRef = doc(getActiveDb(), 'snapshots', safeId);
         batch.set(itemRef, {
           id: safeId,
           ownerUid: uid,
@@ -322,7 +327,7 @@ export const saveWorkspaceSettingsPatch = async (
   patch: Partial<WorkspaceSettingsDoc>,
   fallbackFull: WorkspaceSettingsDoc
 ): Promise<void> => {
-  const settingsRef = doc(db, 'workspace_settings', 'main');
+  const settingsRef = doc(getActiveDb(), 'workspace_settings', 'main');
   const docPath = 'workspace_settings/main';
   try {
     const existing = await getDoc(settingsRef);
@@ -370,7 +375,7 @@ export const subscribeDirectives = (
   onError: (err: unknown) => void
 ): Unsubscribe => {
   const path = 'directives';
-  const q = query(collection(db, path), where('ownerUid', '==', uid));
+  const q = query(collection(getActiveDb(), path), where('ownerUid', '==', uid));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -407,7 +412,7 @@ export const createDirectiveInFirestore = async (
   const safeId = sanitizeId(dir.id, `ks-dir-${Date.now()}`);
   const docPath = `directives/${safeId}`;
   try {
-    await setDoc(doc(db, 'directives', safeId), {
+    await setDoc(doc(getActiveDb(), 'directives', safeId), {
       id: safeId,
       ownerUid: uid,
       code: clampStr(dir.code, 32, 'ĐH-01'),
@@ -434,13 +439,13 @@ export const seedDirectivesIfNeeded = async (
   initialDirectives: DirectiveRecord[],
   existingIds: Set<string>
 ): Promise<void> => {
-  const batch = writeBatch(db);
+  const batch = writeBatch(getActiveDb());
   let hasWrites = false;
   for (const dir of initialDirectives) {
     const safeId = sanitizeId(dir.id);
     if (!existingIds.has(safeId)) {
       hasWrites = true;
-      batch.set(doc(db, 'directives', safeId), {
+      batch.set(doc(getActiveDb(), 'directives', safeId), {
         id: safeId,
         ownerUid: uid,
         code: clampStr(dir.code, 32, 'ĐH-01'),
@@ -474,7 +479,7 @@ export const updateDirectiveStatusInFirestore = async (
   const safeId = sanitizeId(directiveId);
   const docPath = `directives/${safeId}`;
   try {
-    await updateDoc(doc(db, 'directives', safeId), {
+    await updateDoc(doc(getActiveDb(), 'directives', safeId), {
       status,
       updatedAt: serverTimestamp(),
     });

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Calendar, LogOut } from 'lucide-react';
+import { AlertTriangle, Calendar, LogOut, X } from 'lucide-react';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   buildTomTatFromDetailRows,
@@ -12,10 +12,18 @@ import {
 import {
   DriveSyncConfig,
   fetchLatestSldhFromAppsScript,
+  loadCachedDriveSnapshots,
   loadDriveSyncConfig,
+  saveCachedDriveSnapshots,
   saveDriveSyncConfig,
 } from './utils/driveAppsScriptSync';
-import { ALLOWED_ADMIN_EMAIL, auth, isAuthorizedUser } from './firebase';
+import {
+  ALLOWED_ADMIN_EMAIL,
+  auth,
+  ensureActiveDb,
+  getFirestoreConnectionIssue,
+  isAuthorizedUser,
+} from './firebase';
 import {
   createDirectiveInFirestore,
   deleteSnapshotFromFirestore,
@@ -43,14 +51,52 @@ import { AuthGateScreen } from './components/AuthGateScreen';
 
 type ActiveTab = 'TOMTAT' | 'CHITIET' | 'PLANNING' | 'SOLIEU_SYNC';
 
+const getMergedInitialSnapshots = (): DailySldhSnapshot[] => {
+  const cachedDrive = loadCachedDriveSnapshots();
+  const initial = getInitialSnapshots();
+  const seen = new Set<string>();
+  const merged: DailySldhSnapshot[] = [];
+  for (const snap of [...cachedDrive, ...initial]) {
+    if (!seen.has(snap.id)) {
+      seen.add(snap.id);
+      merged.push(snap);
+    }
+  }
+  return merged;
+};
+
+const formatFirestoreWarning = (err: unknown): string => {
+  const raw = err instanceof Error ? err.message : String(err);
+  let extracted = raw;
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    if (parsed?.error) extracted = parsed.error;
+  } catch {
+    // plain message
+  }
+  const lower = extracted.toLowerCase();
+  if (lower.includes('missing or insufficient permissions') || lower.includes('permission-denied')) {
+    return 'Chưa có quyền ghi/đọc Firestore trên project "solieudh". Hãy vào Firebase Console → Firestore Database → Rules, dán nội dung file firestore.rules và bấm Publish.';
+  }
+  if (lower.includes('not-found') || lower.includes('does not exist') || lower.includes('client is offline')) {
+    return 'Không kết nối được cơ sở dữ liệu Firestore trên project "solieudh". Hãy kiểm tra bạn đã tạo database "(default)" trên Firestore chưa (hoặc gửi tên database bạn đã tạo).';
+  }
+  return `Lỗi đồng bộ Firestore: ${extracted}`;
+};
+
 export default function App() {
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [firestoreAsyncError, setFirestoreAsyncError] = useState<Error | null>(null);
+  const [cloudWarning, setCloudWarning] = useState<string | null>(null);
 
-  const [snapshots, setSnapshots] = useState<DailySldhSnapshot[]>([]);
-  const [activeSnapshotId, setActiveSnapshotId] = useState<string>('sldh-301126');
+  const [snapshots, setSnapshots] = useState<DailySldhSnapshot[]>(() =>
+    getMergedInitialSnapshots()
+  );
+  const [activeSnapshotId, setActiveSnapshotId] = useState<string>(() => {
+    const cachedDrive = loadCachedDriveSnapshots();
+    return cachedDrive[0]?.id || 'sldh-301126';
+  });
   const [activeTab, setActiveTab] = useState<ActiveTab>('TOMTAT');
   const [periodMode, setPeriodMode] = useState<ReportingPeriodMode>('NGAY');
   const [highlightedCode, setHighlightedCode] = useState<string | null>(null);
@@ -64,20 +110,19 @@ export default function App() {
   const hasAutoSyncedRef = useRef<boolean>(false);
   const lastScheduledSlotRef = useRef<string>('');
   const seededDirectivesRef = useRef<boolean>(false);
-
-  if (firestoreAsyncError) {
-    throw firestoreAsyncError;
-  }
+  const cloudSeededRef = useRef<boolean>(false);
 
   // Firebase Google Authentication listener
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (!user) {
         setFirebaseUser(null);
-        setSnapshots([]);
+        setSnapshots(getMergedInitialSnapshots());
         setIsHydratedFromCloud(false);
+        setCloudWarning(null);
         hasAutoSyncedRef.current = false;
         seededDirectivesRef.current = false;
+        cloudSeededRef.current = false;
         setAuthReady(true);
         return;
       }
@@ -101,7 +146,7 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Firestore "solieu4711" subscriptions & initial cloud seeding
+  // Non-blocking Firestore subscriptions & background cloud seeding
   useEffect(() => {
     if (!authReady || !firebaseUser) {
       return;
@@ -115,30 +160,31 @@ export default function App() {
       seededInitialSnapshots: true,
     };
 
+    let disposed = false;
     let unsubSnapshots: (() => void) | undefined;
     let unsubSettings: (() => void) | undefined;
     let unsubDirectives: (() => void) | undefined;
 
-    const startSync = async () => {
-      try {
-        await initializeWorkspaceAndSeedIfNeeded(
-          uid,
-          getInitialSnapshots(),
-          defaultSettings
-        );
-      } catch (err) {
-        setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
+    void ensureActiveDb().then(() => {
+      if (disposed) return;
+
+      const connIssue = getFirestoreConnectionIssue();
+      if (connIssue) {
+        setCloudWarning(connIssue);
         return;
       }
 
       unsubSnapshots = subscribeSnapshots(
         uid,
         (items) => {
-          setSnapshots(items);
+          setCloudWarning(null);
           setIsHydratedFromCloud(true);
+          if (items.length > 0 || cloudSeededRef.current) {
+            setSnapshots(items);
+          }
         },
         (err) => {
-          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
+          setCloudWarning(formatFirestoreWarning(err));
         }
       );
 
@@ -146,6 +192,9 @@ export default function App() {
         uid,
         (settings) => {
           if (!settings) return;
+          if (settings.seededInitialSnapshots) {
+            cloudSeededRef.current = true;
+          }
           if (settings.activeSnapshotId) {
             setActiveSnapshotId(settings.activeSnapshotId);
           }
@@ -158,7 +207,7 @@ export default function App() {
           }
         },
         (err) => {
-          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
+          setCloudWarning(formatFirestoreWarning(err));
         }
       );
 
@@ -168,7 +217,9 @@ export default function App() {
           if (!seededDirectivesRef.current) {
             seededDirectivesRef.current = true;
             if (cloudDirs.length === 0) {
-              void seedDirectivesIfNeeded(uid, INITIAL_KHANHSON_DIRECTIVES, new Set());
+              void seedDirectivesIfNeeded(uid, INITIAL_KHANHSON_DIRECTIVES, new Set()).catch(
+                (err) => setCloudWarning(formatFirestoreWarning(err))
+              );
               return;
             }
           }
@@ -177,14 +228,25 @@ export default function App() {
           }
         },
         (err) => {
-          setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)));
+          setCloudWarning(formatFirestoreWarning(err));
         }
       );
-    };
 
-    void startSync();
+      void initializeWorkspaceAndSeedIfNeeded(
+        uid,
+        getInitialSnapshots(),
+        defaultSettings
+      )
+        .then(() => {
+          cloudSeededRef.current = true;
+        })
+        .catch((err) => {
+          setCloudWarning(formatFirestoreWarning(err));
+        });
+    });
 
     return () => {
+      disposed = true;
       unsubSnapshots?.();
       unsubSettings?.();
       unsubDirectives?.();
@@ -222,16 +284,23 @@ export default function App() {
 
       setSnapshots((prev) => {
         const filtered = prev.filter((s) => s.id !== snapshot.id);
-        return [snapshot, ...filtered];
+        const next = [snapshot, ...filtered];
+        saveCachedDriveSnapshots(next);
+        return next;
       });
 
       if (firebaseUser) {
-        await saveSnapshotToFirestore(firebaseUser.uid, snapshot);
-        await saveWorkspaceSettingsPatch(
-          firebaseUser.uid,
-          { activeSnapshotId: snapshot.id, driveSyncConfig: updatedCfg },
-          getFallbackSettingsDoc()
-        );
+        try {
+          await saveSnapshotToFirestore(firebaseUser.uid, snapshot);
+          await saveWorkspaceSettingsPatch(
+            firebaseUser.uid,
+            { activeSnapshotId: snapshot.id, driveSyncConfig: updatedCfg },
+            getFallbackSettingsDoc()
+          );
+          setCloudWarning(null);
+        } catch (err) {
+          setCloudWarning(formatFirestoreWarning(err));
+        }
       }
 
       return snapshot;
@@ -240,9 +309,9 @@ export default function App() {
     }
   };
 
-  // Auto-sync from Google Drive once right after cloud hydration when configured
+  // Auto-sync from Google Drive once right after sign-in when configured
   useEffect(() => {
-    if (!firebaseUser || !isHydratedFromCloud) {
+    if (!firebaseUser) {
       return;
     }
     if (
@@ -264,7 +333,6 @@ export default function App() {
   useEffect(() => {
     if (
       !firebaseUser ||
-      !isHydratedFromCloud ||
       !driveSyncConfig.autoSyncEnabled ||
       !driveSyncConfig.scriptUrl.trim() ||
       !driveSyncConfig.apiToken.trim()
@@ -288,7 +356,6 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     firebaseUser,
-    isHydratedFromCloud,
     driveSyncConfig.autoSyncEnabled,
     driveSyncConfig.autoSyncTime,
     driveSyncConfig.scriptUrl,
@@ -303,9 +370,7 @@ export default function App() {
         firebaseUser.uid,
         { driveSyncConfig: nextConfig },
         getFallbackSettingsDoc()
-      ).catch((err) =>
-        setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)))
-      );
+      ).catch((err) => setCloudWarning(formatFirestoreWarning(err)));
     }
   };
 
@@ -336,9 +401,7 @@ export default function App() {
         firebaseUser.uid,
         { activeSnapshotId: snap.id },
         getFallbackSettingsDoc()
-      ).catch((err) =>
-        setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)))
-      );
+      ).catch((err) => setCloudWarning(formatFirestoreWarning(err)));
     }
   };
 
@@ -350,32 +413,49 @@ export default function App() {
         : activeSnapshotId;
 
     setSnapshots(remaining);
+    saveCachedDriveSnapshots(remaining);
     if (nextActiveId !== activeSnapshotId) {
       setActiveSnapshotId(nextActiveId);
     }
 
-    await deleteSnapshotFromFirestore(snapshotId);
-    if (firebaseUser && nextActiveId !== activeSnapshotId) {
-      await saveWorkspaceSettingsPatch(
-        firebaseUser.uid,
-        { activeSnapshotId: nextActiveId },
-        getFallbackSettingsDoc()
-      );
+    try {
+      await deleteSnapshotFromFirestore(snapshotId);
+      if (firebaseUser && nextActiveId !== activeSnapshotId) {
+        await saveWorkspaceSettingsPatch(
+          firebaseUser.uid,
+          { activeSnapshotId: nextActiveId },
+          getFallbackSettingsDoc()
+        );
+      }
+      setCloudWarning(null);
+    } catch (err) {
+      setCloudWarning(formatFirestoreWarning(err));
     }
   };
 
   const handleRestoreInitialSnapshots = async (initialList: DailySldhSnapshot[]) => {
-    if (!firebaseUser) return;
-    for (const item of initialList) {
-      await saveSnapshotToFirestore(firebaseUser.uid, item);
-    }
+    setSnapshots((prev) => {
+      const seen = new Set(initialList.map((i) => i.id));
+      const extras = prev.filter((p) => !seen.has(p.id));
+      return [...initialList, ...extras];
+    });
     const targetId = initialList[0]?.id || 'sldh-301126';
     setActiveSnapshotId(targetId);
-    await saveWorkspaceSettingsPatch(
-      firebaseUser.uid,
-      { activeSnapshotId: targetId, seededInitialSnapshots: true },
-      getFallbackSettingsDoc()
-    );
+
+    if (!firebaseUser) return;
+    try {
+      for (const item of initialList) {
+        await saveSnapshotToFirestore(firebaseUser.uid, item);
+      }
+      await saveWorkspaceSettingsPatch(
+        firebaseUser.uid,
+        { activeSnapshotId: targetId, seededInitialSnapshots: true },
+        getFallbackSettingsDoc()
+      );
+      setCloudWarning(null);
+    } catch (err) {
+      setCloudWarning(formatFirestoreWarning(err));
+    }
   };
 
   const handleChangePeriodMode = (nextMode: ReportingPeriodMode) => {
@@ -385,9 +465,7 @@ export default function App() {
         firebaseUser.uid,
         { periodMode: nextMode },
         getFallbackSettingsDoc()
-      ).catch((err) =>
-        setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)))
-      );
+      ).catch((err) => setCloudWarning(formatFirestoreWarning(err)));
     }
   };
 
@@ -402,7 +480,7 @@ export default function App() {
       )
     );
     void updateSnapshotTomTatInFirestore(activeSnapshot.id, updatedRows).catch((err) =>
-      setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)))
+      setCloudWarning(formatFirestoreWarning(err))
     );
   };
 
@@ -429,16 +507,14 @@ export default function App() {
       activeSnapshot.id,
       updatedDetails,
       updatedTomTat
-    ).catch((err) =>
-      setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)))
-    );
+    ).catch((err) => setCloudWarning(formatFirestoreWarning(err)));
   };
 
   const handleAddDirective = (item: KhanhSonDirective) => {
     setDirectives((prev) => [item, ...prev]);
     if (firebaseUser) {
       void createDirectiveInFirestore(firebaseUser.uid, item).catch((err) =>
-        setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)))
+        setCloudWarning(formatFirestoreWarning(err))
       );
     }
   };
@@ -451,7 +527,7 @@ export default function App() {
       prev.map((d) => (d.id === id ? { ...d, status } : d))
     );
     void updateDirectiveStatusInFirestore(id, status).catch((err) =>
-      setFirestoreAsyncError(err instanceof Error ? err : new Error(String(err)))
+      setCloudWarning(formatFirestoreWarning(err))
     );
   };
 
@@ -599,105 +675,114 @@ export default function App() {
       </div>
 
       {/* Main Content Container (1440px Desktop Baseline) */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-6 py-8">
-        {!isHydratedFromCloud && snapshots.length === 0 ? (
-          <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center text-xs text-neutral-600">
-            Đang tải dữ liệu đồng bộ từ cơ sở dữ liệu Firestore...
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-6 py-8 space-y-6">
+        {cloudWarning && (
+          <div className="p-4 bg-[#D97706]/10 border border-[#D97706]/30 rounded-xl flex items-start justify-between gap-4 text-xs text-[#92400E]">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+              <span className="leading-relaxed font-medium">{cloudWarning}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCloudWarning(null)}
+              className="text-neutral-500 hover:text-neutral-800 shrink-0 cursor-pointer"
+              aria-label="Đóng thông báo"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-        ) : (
-          <>
-            {activeTab === 'TOMTAT' && (
-              activeSnapshot ? (
-                <ExecutiveOverview
-                  snapshot={activeSnapshot}
-                  allSnapshots={snapshots}
-                  periodMode={periodMode}
-                  onChangePeriodMode={handleChangePeriodMode}
-                  onUpdateTomTatRow={handleUpdateTomTatRow}
-                  onJumpToDetailCode={handleJumpToDetailCode}
-                  onOpenSyncTab={() => setActiveTab('SOLIEU_SYNC')}
-                  onExportExcel={handleExportExcel}
-                />
-              ) : (
-                <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
-                  <div className="text-sm font-semibold text-neutral-800">
-                    Chưa có kỳ số liệu nào trong kho lưu trữ
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('SOLIEU_SYNC')}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg cursor-pointer"
-                  >
-                    Chuyển sang Quản lý dữ liệu
-                  </button>
-                </div>
-              )
-            )}
+        )}
 
-            {activeTab === 'CHITIET' && (
-              activeSnapshot ? (
-                <DetailedOperationsTable
-                  snapshot={activeSnapshot}
-                  allSnapshots={snapshots}
-                  periodMode={periodMode}
-                  highlightedCode={highlightedCode}
-                  onClearHighlight={() => setHighlightedCode(null)}
-                  onUpdateDetailRow={handleUpdateDetailRow}
-                />
-              ) : (
-                <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
-                  <div className="text-sm font-semibold text-neutral-800">
-                    Chưa có kỳ số liệu nào trong kho lưu trữ
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('SOLIEU_SYNC')}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg cursor-pointer"
-                  >
-                    Chuyển sang Quản lý dữ liệu
-                  </button>
-                </div>
-              )
-            )}
+        {activeTab === 'TOMTAT' && (
+          activeSnapshot ? (
+            <ExecutiveOverview
+              snapshot={activeSnapshot}
+              allSnapshots={snapshots}
+              periodMode={periodMode}
+              onChangePeriodMode={handleChangePeriodMode}
+              onUpdateTomTatRow={handleUpdateTomTatRow}
+              onJumpToDetailCode={handleJumpToDetailCode}
+              onOpenSyncTab={() => setActiveTab('SOLIEU_SYNC')}
+              onExportExcel={handleExportExcel}
+            />
+          ) : (
+            <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
+              <div className="text-sm font-semibold text-neutral-800">
+                Chưa có kỳ số liệu nào trong kho lưu trữ
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('SOLIEU_SYNC')}
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg cursor-pointer"
+              >
+                Chuyển sang Quản lý dữ liệu
+              </button>
+            </div>
+          )
+        )}
 
-            {activeTab === 'PLANNING' && (
-              activeSnapshot ? (
-                <FinancialPlanningAdvisory
-                  snapshot={activeSnapshot}
-                  directives={directives}
-                  onAddDirective={handleAddDirective}
-                  onUpdateDirectiveStatus={handleUpdateDirectiveStatus}
-                />
-              ) : (
-                <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
-                  <div className="text-sm font-semibold text-neutral-800">
-                    Chưa có kỳ số liệu nào trong kho lưu trữ
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('SOLIEU_SYNC')}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg cursor-pointer"
-                  >
-                    Chuyển sang Quản lý dữ liệu
-                  </button>
-                </div>
-              )
-            )}
+        {activeTab === 'CHITIET' && (
+          activeSnapshot ? (
+            <DetailedOperationsTable
+              snapshot={activeSnapshot}
+              allSnapshots={snapshots}
+              periodMode={periodMode}
+              highlightedCode={highlightedCode}
+              onClearHighlight={() => setHighlightedCode(null)}
+              onUpdateDetailRow={handleUpdateDetailRow}
+            />
+          ) : (
+            <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
+              <div className="text-sm font-semibold text-neutral-800">
+                Chưa có kỳ số liệu nào trong kho lưu trữ
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('SOLIEU_SYNC')}
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg cursor-pointer"
+              >
+                Chuyển sang Quản lý dữ liệu
+              </button>
+            </div>
+          )
+        )}
 
-            {activeTab === 'SOLIEU_SYNC' && (
-              <SolieuSyncCenter
-                snapshots={snapshots}
-                activeSnapshotId={activeSnapshot?.id || ''}
-                driveSyncConfig={driveSyncConfig}
-                isAutoSyncingDrive={isAutoSyncingDrive}
-                onSelectSnapshot={handleSelectSnapshot}
-                onDeleteSnapshot={handleDeleteSnapshot}
-                onRestoreInitialSnapshots={handleRestoreInitialSnapshots}
-                onUpdateDriveSyncConfig={handleUpdateDriveSyncConfig}
-                onSyncFromDrive={handleSyncFromDrive}
-              />
-            )}
-          </>
+        {activeTab === 'PLANNING' && (
+          activeSnapshot ? (
+            <FinancialPlanningAdvisory
+              snapshot={activeSnapshot}
+              directives={directives}
+              onAddDirective={handleAddDirective}
+              onUpdateDirectiveStatus={handleUpdateDirectiveStatus}
+            />
+          ) : (
+            <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
+              <div className="text-sm font-semibold text-neutral-800">
+                Chưa có kỳ số liệu nào trong kho lưu trữ
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('SOLIEU_SYNC')}
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg cursor-pointer"
+              >
+                Chuyển sang Quản lý dữ liệu
+              </button>
+            </div>
+          )
+        )}
+
+        {activeTab === 'SOLIEU_SYNC' && (
+          <SolieuSyncCenter
+            snapshots={snapshots}
+            activeSnapshotId={activeSnapshot?.id || ''}
+            driveSyncConfig={driveSyncConfig}
+            isAutoSyncingDrive={isAutoSyncingDrive}
+            onSelectSnapshot={handleSelectSnapshot}
+            onDeleteSnapshot={handleDeleteSnapshot}
+            onRestoreInitialSnapshots={handleRestoreInitialSnapshots}
+            onUpdateDriveSyncConfig={handleUpdateDriveSyncConfig}
+            onSyncFromDrive={handleSyncFromDrive}
+          />
         )}
       </main>
     </div>
