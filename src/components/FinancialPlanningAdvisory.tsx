@@ -193,10 +193,6 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               <h2 className="text-lg font-bold text-neutral-900">
                 01. Phân tích nhóm chỉ tiêu cảnh báo sớm
               </h2>
-              <p className="text-xs text-neutral-500">
-                Trích xuất tự động từ nhóm dòng Cảnh báo đầu bảng của file{' '}
-                <span className="font-mono">{snapshot.fileName}</span> ({snapshot.reportDate})
-              </p>
             </div>
           </div>
           <span className="text-xs font-mono text-neutral-500">Đơn vị tính: Triệu đồng</span>
@@ -267,7 +263,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             <Calculator className="w-5 h-5 text-[#A61C3C]" />
             <div>
               <h2 className="text-lg font-bold text-neutral-900">
-                02. Lập kế hoạch hoàn thành chỉ tiêu năm &amp; giao khoán định mức (11 CBNV · 04 CBTD)
+                02. Xây dựng kế hoạch &amp; giao khoán định mức
               </h2>
               <p className="text-xs text-neutral-500">
                 Tính toán khối lượng cần thực hiện mỗi ngày và bình quân trên từng Cán bộ nhân viên /

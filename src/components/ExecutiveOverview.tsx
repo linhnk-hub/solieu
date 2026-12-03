@@ -162,22 +162,15 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
       {/* Unified TỔNG QUAN & Số Liệu Điều Hành Frame (Header + Summary + 8 Key Indicators + 14-Column Table) */}
       <section className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-neutral-200 space-y-3.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <h2 className="text-lg sm:text-xl font-bold text-[#A61C3C] tabular-nums">
-                {snapshot.titleLine}
-              </h2>
-              <span aria-hidden="true" className="text-neutral-300">
-                ·
-              </span>
-              <span className="text-xs font-mono text-neutral-500 tabular-nums">
-                {snapshot.fxLine}
-              </span>
-            </div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h2 className="text-lg sm:text-xl font-bold text-[#A61C3C] tabular-nums">
+              {snapshot.titleLine}
+            </h2>
 
-            <div className="flex items-center gap-2 text-xs text-neutral-500">
-              <span className="font-semibold text-[#A61C3C]">TỔNG QUAN</span>
-              <span aria-hidden="true">·</span>
+            <div className="flex flex-col sm:items-end gap-0.5 text-xs text-neutral-500">
+              <span className="font-mono tabular-nums">
+                {snapshot.fxLine.replace(/^\s*·\s*/, '')}
+              </span>
               <span>Đơn vị tính: Triệu đồng, %, Khách hàng</span>
             </div>
           </div>
@@ -929,7 +922,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
       <section className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
           <h3 className="text-base font-bold text-neutral-900">
-            Bảng theo dõi chuỗi số liệu thực tế cuối tháng 7 · 8 · 9 · 10 · 11/2026
+            Bảng số liệu cuối tháng
           </h3>
         </div>
 

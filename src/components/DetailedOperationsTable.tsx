@@ -12,7 +12,6 @@ import { RawSldhDetailRow } from '../data/khanhSonSldhData';
 import {
   DailySldhSnapshot,
   findMatchingDetailRow,
-  PERIOD_MODE_LABELS,
   ReportingPeriodMode,
 } from '../utils/sldhParserAndAggregator';
 
@@ -37,7 +36,6 @@ interface DetailedOperationsTableProps {
 export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = ({
   snapshot,
   allSnapshots,
-  periodMode,
   highlightedCode,
   onClearHighlight,
   onUpdateDetailRow,
@@ -130,25 +128,20 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
     <div className="space-y-6">
       {/* Header Card for Sheet "chi tiết" */}
       <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-              <span className="font-semibold text-[#A61C3C]">CHI TIẾT</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono font-semibold text-neutral-800">
-                {snapshot.titleLine}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono">{snapshot.fxLine}</span>
-            </div>
-            <h2 className="text-xl font-bold text-neutral-900">
-              Bảng số liệu điều hành chi tiết — <span className="text-[#A61C3C]">Chỉ tiêu, Số liệu thực hiện</span> &amp; ngày số liệu ({snapshot.reportDate})
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <h2 className="text-lg sm:text-xl font-bold text-[#A61C3C] tabular-nums">
+              BẢNG CHI TIẾT{' '}
+              {snapshot.titleLine?.toUpperCase().includes('SỐ LIỆU ĐIỀU HÀNH')
+                ? snapshot.titleLine
+                : `SỐ LIỆU ĐIỀU HÀNH NGÀY ${snapshot.reportDate}`}
             </h2>
-            <p className="text-xs text-neutral-500">
-              Trích xuất trực tiếp từ file Excel hàng ngày{' '}
-              <span className="font-mono text-neutral-800">{snapshot.fileName}</span>. Khi chỉnh sửa
-              số liệu thực hiện tại đây, bảng TỔNG QUAN sẽ tự động cập nhật theo.
-            </p>
+            <span aria-hidden="true" className="text-neutral-300">
+              ·
+            </span>
+            <span className="text-xs font-mono text-neutral-500 tabular-nums">
+              {snapshot.fxLine.replace(/^\s*·\s*/, '')}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -242,7 +235,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                     : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
-                Chuẩn 3 cột (Chỉ tiêu · Thực hiện · Ngày)
+                Theo ngày
               </button>
               <button
                 type="button"
@@ -253,7 +246,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                     : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
-                Mở rộng So sánh T7 · T8 · T9 · T10 · T11 & Toàn Tỉnh
+                Theo tháng
               </button>
             </div>
           </div>
@@ -265,11 +258,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
         <div className="px-6 py-3 bg-[#F8F9FA] border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4 text-xs text-neutral-600">
           <div>
             Hiển thị <strong className="font-mono text-neutral-900">{filteredRows.length}</strong> /{' '}
-            <span className="font-mono">{snapshot.detailRows.length}</span> dòng chỉ tiêu · Chế độ:{' '}
-            <strong className="text-[#A61C3C]">{PERIOD_MODE_LABELS[periodMode]}</strong>
-          </div>
-          <div className="font-mono text-neutral-500">
-            Tiêu đề gốc: {snapshot.titleLine}
+            <span className="font-mono">{snapshot.detailRows.length}</span> dòng chỉ tiêu
           </div>
         </div>
 
