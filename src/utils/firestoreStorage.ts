@@ -13,7 +13,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { getActiveDb, handleFirestoreError, OperationType } from '../firebase';
+import { ensureActiveDb, getActiveDb, handleFirestoreError, OperationType } from '../firebase';
 import { RawSldhDetailRow } from '../data/khanhSonSldhData';
 import {
   DailySldhSnapshot,
@@ -153,6 +153,7 @@ export const saveSnapshotToFirestore = async (
   uid: string,
   snap: DailySldhSnapshot
 ): Promise<void> => {
+  await ensureActiveDb();
   const safeId = sanitizeId(snap.id, `sldh-${Date.now()}`);
   const docPath = `snapshots/${safeId}`;
   const docRef = doc(getActiveDb(), 'snapshots', safeId);
@@ -221,6 +222,7 @@ export const updateSnapshotDetailsInFirestore = async (
 };
 
 export const deleteSnapshotFromFirestore = async (snapshotId: string): Promise<void> => {
+  await ensureActiveDb();
   const safeId = sanitizeId(snapshotId);
   const docPath = `snapshots/${safeId}`;
   try {
@@ -265,6 +267,7 @@ export const initializeWorkspaceAndSeedIfNeeded = async (
   initialSnapshots: DailySldhSnapshot[],
   defaultSettings: WorkspaceSettingsDoc
 ): Promise<void> => {
+  await ensureActiveDb();
   const settingsRef = doc(getActiveDb(), 'workspace_settings', 'main');
   try {
     const snap = await getDoc(settingsRef);
@@ -327,6 +330,7 @@ export const saveWorkspaceSettingsPatch = async (
   patch: Partial<WorkspaceSettingsDoc>,
   fallbackFull: WorkspaceSettingsDoc
 ): Promise<void> => {
+  await ensureActiveDb();
   const settingsRef = doc(getActiveDb(), 'workspace_settings', 'main');
   const docPath = 'workspace_settings/main';
   try {

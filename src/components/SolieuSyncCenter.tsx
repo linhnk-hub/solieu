@@ -11,15 +11,21 @@ import {
   KeyRound,
   Link2,
   RefreshCw,
-  Trash2,
 } from 'lucide-react';
-import {
-  DailySldhSnapshot,
-  getInitialSnapshots,
-} from '../utils/sldhParserAndAggregator';
+import { DailySldhSnapshot } from '../utils/sldhParserAndAggregator';
 import { DriveSyncConfig } from '../utils/driveAppsScriptSync';
 
 const ARCHIVE_PAGE_SIZE = 10;
+
+export interface SaveConfigResult {
+  cloudSaved: boolean;
+  errorMessage?: string;
+}
+
+export interface SyncDriveResult {
+  status: 'applied' | 'needs_confirmation';
+  snapshot: DailySldhSnapshot;
+}
 
 interface SolieuSyncCenterProps {
   snapshots: DailySldhSnapshot[];
@@ -28,9 +34,11 @@ interface SolieuSyncCenterProps {
   isAutoSyncingDrive: boolean;
   onSelectSnapshot: (snap: DailySldhSnapshot) => void;
   onDeleteSnapshot: (snapshotId: string) => Promise<void>;
-  onRestoreInitialSnapshots: (initialList: DailySldhSnapshot[]) => Promise<void>;
-  onUpdateDriveSyncConfig: (nextConfig: DriveSyncConfig) => void;
-  onSyncFromDrive: (overrideConfig?: DriveSyncConfig) => Promise<DailySldhSnapshot>;
+  onUpdateDriveSyncConfig: (nextConfig: DriveSyncConfig) => Promise<SaveConfigResult>;
+  onSyncFromDrive: (
+    overrideConfig?: DriveSyncConfig,
+    source?: 'manual' | 'auto'
+  ) => Promise<SyncDriveResult>;
 }
 
 export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
@@ -40,7 +48,6 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   isAutoSyncingDrive,
   onSelectSnapshot,
   onDeleteSnapshot,
-  onRestoreInitialSnapshots,
   onUpdateDriveSyncConfig,
   onSyncFromDrive,
 }) => {
@@ -50,6 +57,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [isSavingConfig, setIsSavingConfig] = useState<boolean>(false);
   const [localTime, setLocalTime] = useState<string>(driveSyncConfig.autoSyncTime);
   const [localPath, setLocalPath] = useState<string>(driveSyncConfig.driveFolderPath);
   const [localAuto, setLocalAuto] = useState<boolean>(driveSyncConfig.autoSyncEnabled);
@@ -65,33 +73,16 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     setLocalAuto(driveSyncConfig.autoSyncEnabled);
   }, [driveSyncConfig]);
 
-  const busy = isSyncing || isAutoSyncingDrive;
+  const busy = isSyncing || isAutoSyncingDrive || isSavingConfig;
 
   const buildCurrentFormConfig = (): DriveSyncConfig => ({
     ...driveSyncConfig,
     scriptUrl: scriptUrl.trim(),
     apiToken: apiToken.trim(),
     autoSyncEnabled: localAuto,
-    autoSyncTime: localTime,
+    autoSyncTime: localTime || '07:30',
     driveFolderPath: localPath.trim() || 'SOLIEU',
   });
-
-  const handleReloadAttachedFiles = async () => {
-    setSyncError(null);
-    setSyncMessage(null);
-    setIsSyncing(true);
-    try {
-      const initial = getInitialSnapshots();
-      await onRestoreInitialSnapshots(initial);
-      setSyncMessage(
-        'Đã nạp đồng bộ 5 file số liệu (T7 · T8 · T9 · T10 · T11) vào cơ sở dữ liệu Firestore.'
-      );
-    } catch {
-      setSyncError('Không thể khôi phục 5 file số liệu đính kèm. Vui lòng thử lại.');
-    } finally {
-      setIsSyncing(false);
-    }
-  };
 
   const handleConfirmDelete = async (e: React.MouseEvent, snap: DailySldhSnapshot) => {
     e.stopPropagation();
@@ -109,14 +100,26 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     }
   };
 
-  const handleSaveSchedule = (e: React.FormEvent) => {
+  const handleSaveSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     setSyncError(null);
-    const nextConfig = buildCurrentFormConfig();
-    onUpdateDriveSyncConfig(nextConfig);
-    setSyncMessage(
-      `Đã lưu cấu hình kết nối Google Drive (thư mục "${nextConfig.driveFolderPath}", đồng bộ hàng ngày lúc ${nextConfig.autoSyncTime}).`
-    );
+    setSyncMessage(null);
+    setIsSavingConfig(true);
+    try {
+      const nextConfig = buildCurrentFormConfig();
+      const result = await onUpdateDriveSyncConfig(nextConfig);
+      if (result.cloudSaved) {
+        setSyncMessage(
+          `Đã lưu cấu hình đồng bộ (thư mục "${nextConfig.driveFolderPath}", tự đồng bộ hàng ngày lúc ${nextConfig.autoSyncTime}).`
+        );
+      } else {
+        setSyncMessage(
+          `Đã lưu cấu hình trên trình duyệt (lúc ${nextConfig.autoSyncTime}). ${result.errorMessage || ''}`
+        );
+      }
+    } finally {
+      setIsSavingConfig(false);
+    }
   };
 
   const handleSyncDriveNow = async () => {
@@ -126,11 +129,17 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
 
     try {
       const nextConfig = buildCurrentFormConfig();
-      onUpdateDriveSyncConfig(nextConfig);
-      const snap = await onSyncFromDrive(nextConfig);
-      setSyncMessage(
-        `Đã tải tự động file "${snap.fileName}" (Ngày số liệu: ${snap.reportDate}, ${snap.detailRows.length} dòng) từ thư mục ${nextConfig.driveFolderPath} trên Google Drive và cập nhật vào bảng báo cáo.`
-      );
+      await onUpdateDriveSyncConfig(nextConfig);
+      const res = await onSyncFromDrive(nextConfig, 'manual');
+      if (res.status === 'applied') {
+        setSyncMessage(
+          `Đã tải tự động file "${res.snapshot.fileName}" (Ngày số liệu: ${res.snapshot.reportDate}, ${res.snapshot.detailRows.length} dòng) từ thư mục ${nextConfig.driveFolderPath} trên Google Drive và cập nhật vào bảng báo cáo.`
+        );
+      } else {
+        setSyncMessage(
+          `Đã tải file "${res.snapshot.fileName}" (${res.snapshot.reportDate}). Vui lòng xác nhận ở hộp thoại để cập nhật vào hệ thống.`
+        );
+      }
     } catch (err: unknown) {
       const msg =
         err instanceof Error
@@ -156,18 +165,6 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
       <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-5">
           <h2 className="text-xl font-bold text-neutral-900">Quản lý dữ liệu</h2>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleReloadAttachedFiles}
-              disabled={busy}
-              className="px-3.5 py-2 text-xs font-medium text-neutral-800 bg-neutral-100 hover:bg-neutral-200 disabled:opacity-60 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-[#0E7C47]" />
-              <span>Đồng bộ 5 file đính kèm (T7 · T8 · T9 · T10 · T11)</span>
-            </button>
-          </div>
         </div>
 
         {syncMessage && (
@@ -184,7 +181,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Panel: Archive Table (replaces old Phương thức 01 card) */}
+          {/* Left Panel: Nhật ký dữ liệu */}
           <div className="lg:col-span-7 bg-white border border-neutral-200 rounded-xl overflow-hidden flex flex-col">
             <div className="p-5 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3 bg-[#F8F9FA]">
               <div className="flex items-center gap-2.5">
@@ -199,7 +196,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-semibold text-neutral-600">
-                    <th className="py-3 px-4">Tên file Excel (SOLIEU)</th>
+                    <th className="py-3 px-4">Tên file</th>
                     <th className="py-3 px-4">Ngày số liệu</th>
                     <th className="py-3 px-4 text-right">Số dòng chi tiết</th>
                     <th className="py-3 px-4 text-right">Thao tác</th>
@@ -209,7 +206,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                   {pageSnapshots.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="py-8 px-4 text-center text-neutral-500">
-                        Chưa có số liệu. Hãy đồng bộ từ Google Drive hoặc khôi phục 5 file đính kèm.
+                        Chưa có số liệu. Hãy đồng bộ từ Google Drive.
                       </td>
                     </tr>
                   ) : (
@@ -272,10 +269,9 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                                   e.stopPropagation();
                                   setConfirmDeleteId(snap.id);
                                 }}
-                                className="px-2.5 py-1 text-xs font-medium text-[#DC2626] bg-[#DC2626]/10 hover:bg-[#DC2626] hover:text-white rounded-md transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1 text-xs font-medium text-[#DC2626] bg-[#DC2626]/10 hover:bg-[#DC2626] hover:text-white rounded-md transition-colors cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Xóa dữ liệu</span>
+                                Xóa
                               </button>
                             )}
                           </td>
@@ -332,7 +328,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
 
           {/* Right Panel: Automated Google Drive Sync */}
           <div className="lg:col-span-5 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-6 flex flex-col justify-between space-y-4">
-            <form onSubmit={handleSaveSchedule} className="space-y-3.5">
+            <form onSubmit={(e) => void handleSaveSchedule(e)} className="space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-base font-bold text-neutral-900">
                   Đồng bộ dữ liệu tự động
@@ -345,7 +341,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
               </div>
 
               <div className="space-y-3 text-xs">
-                <div className="max-w-sm">
+                <div>
                   <label className="block text-neutral-600 mb-1">
                     Đường dẫn Google Apps Script Web App
                   </label>
@@ -364,7 +360,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-6">
                     <label className="block text-neutral-600 mb-1">
-                      Mã bí mật
+                      Mã kích hoạt đồng bộ
                     </label>
                     <div className="relative">
                       <KeyRound className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -372,14 +368,14 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                         type={showToken ? 'text' : 'password'}
                         value={apiToken}
                         onChange={(e) => setApiToken(e.target.value)}
-                        placeholder="Nhập API_TOKEN..."
+                        placeholder="Nhập mã kích hoạt đồng bộ..."
                         className="w-full pl-8 pr-9 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
                       />
                       <button
                         type="button"
                         onClick={() => setShowToken(!showToken)}
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                        aria-label="Hiện hoặc ẩn mã bí mật"
+                        aria-label="Hiện hoặc ẩn mã kích hoạt đồng bộ"
                       >
                         {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                       </button>
@@ -425,19 +421,19 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                 <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-neutral-200">
                   <button
                     type="button"
-                    onClick={handleSyncDriveNow}
+                    onClick={() => void handleSyncDriveNow()}
                     disabled={busy}
                     className="flex-1 min-w-[180px] py-2.5 px-4 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
-                    <span>{busy ? 'Đang tải từ Google Drive...' : 'Đồng bộ từ Drive ngay'}</span>
+                    <span>{isSyncing || isAutoSyncingDrive ? 'Đang tải từ Google Drive...' : 'Đồng bộ từ Drive ngay'}</span>
                   </button>
                   <button
                     type="submit"
                     disabled={busy}
                     className="px-4 py-2.5 text-xs font-medium text-neutral-800 bg-white border border-neutral-300 hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
                   >
-                    Lưu cấu hình
+                    {isSavingConfig ? 'Đang lưu...' : 'Lưu cấu hình'}
                   </button>
                 </div>
               </div>

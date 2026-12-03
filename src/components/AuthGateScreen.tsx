@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
 import { signInWithPopup, signOut } from 'firebase/auth';
 import {
   ALLOWED_ADMIN_EMAIL,
@@ -59,16 +58,9 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
     <div className="min-h-screen bg-[#F8F9FA] flex flex-col">
       <div className="h-1.5 bg-[#A61C3C]" />
 
-      <main className="flex-1 flex items-center justify-center p-6">
+      <main className="flex-1 flex items-start justify-center px-6 pt-[22vh] pb-6">
         <div className="w-full max-w-md bg-white border border-neutral-200 rounded-xl overflow-hidden">
-          <div className="px-6 py-4 sm:px-8 border-b border-neutral-200">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#A61C3C]">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Đăng nhập hệ thống</span>
-            </div>
-          </div>
-
-          <div className="p-6 sm:p-8 space-y-5">
+          <div className="p-6 sm:p-7 space-y-4">
 
             {activeError && (
               <div className="p-3 bg-[#DC2626]/10 border border-[#DC2626]/30 rounded-lg text-xs text-[#DC2626] font-medium leading-relaxed">
@@ -105,7 +97,7 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
                   ? 'Đang kiểm tra phiên đăng nhập...'
                   : isSigningIn
                     ? 'Đang đăng nhập...'
-                    : 'Đăng nhập'}
+                    : 'Đăng nhập hệ thống'}
               </span>
             </button>
           </div>

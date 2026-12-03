@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Calendar, LogOut, X } from 'lucide-react';
+import { AlertTriangle, LogOut, X } from 'lucide-react';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   buildTomTatFromDetailRows,
@@ -12,11 +12,14 @@ import {
 import {
   DriveSyncConfig,
   fetchLatestSldhFromAppsScript,
+  hasDriveConfigPendingSync,
   loadCachedDriveSnapshots,
   loadDriveSyncConfig,
   saveCachedDriveSnapshots,
   saveDriveSyncConfig,
+  setDriveConfigPendingSync,
 } from './utils/driveAppsScriptSync';
+import { getDayOfWeekInfo, normalizeVnDate } from './utils/dateUtils';
 import {
   ALLOWED_ADMIN_EMAIL,
   auth,
@@ -46,8 +49,17 @@ import {
   INITIAL_KHANHSON_DIRECTIVES,
   KhanhSonDirective,
 } from './components/FinancialPlanningAdvisory';
-import { SolieuSyncCenter } from './components/SolieuSyncCenter';
+import {
+  SaveConfigResult,
+  SolieuSyncCenter,
+  SyncDriveResult,
+} from './components/SolieuSyncCenter';
 import { AuthGateScreen } from './components/AuthGateScreen';
+import { WeeklyDateSelector } from './components/WeeklyDateSelector';
+import {
+  IncomingConfirmationState,
+  IncomingDataConfirmModal,
+} from './components/IncomingDataConfirmModal';
 
 type ActiveTab = 'TOMTAT' | 'CHITIET' | 'PLANNING' | 'SOLIEU_SYNC';
 
@@ -107,6 +119,18 @@ export default function App() {
     loadDriveSyncConfig()
   );
   const [isAutoSyncingDrive, setIsAutoSyncingDrive] = useState<boolean>(false);
+  const [pendingConfirmation, setPendingConfirmation] =
+    useState<IncomingConfirmationState | null>(null);
+
+  const snapshotsRef = useRef<DailySldhSnapshot[]>(snapshots);
+  snapshotsRef.current = snapshots;
+
+  const pendingCommitContextRef = useRef<{
+    snapshot: DailySldhSnapshot;
+    config: DriveSyncConfig;
+    duplicateIdsToReplace: string[];
+  } | null>(null);
+
   const hasAutoSyncedRef = useRef<boolean>(false);
   const lastScheduledSlotRef = useRef<string>('');
   const seededDirectivesRef = useRef<boolean>(false);
@@ -202,8 +226,30 @@ export default function App() {
             setPeriodMode(settings.periodMode);
           }
           if (settings.driveSyncConfig) {
-            setDriveSyncConfig(settings.driveSyncConfig);
-            saveDriveSyncConfig(settings.driveSyncConfig);
+            if (hasDriveConfigPendingSync()) {
+              // Keep user's locally saved config and push it to Firestore instead of reverting
+              const localCfg = loadDriveSyncConfig();
+              setDriveSyncConfig(localCfg);
+              void saveWorkspaceSettingsPatch(
+                uid,
+                { driveSyncConfig: localCfg },
+                {
+                  activeSnapshotId: settings.activeSnapshotId || 'none',
+                  periodMode: settings.periodMode || 'NGAY',
+                  driveSyncConfig: localCfg,
+                  seededInitialSnapshots: true,
+                }
+              )
+                .then(() => {
+                  setDriveConfigPendingSync(false);
+                })
+                .catch(() => {
+                  // Retain pending flag until Firestore write succeeds
+                });
+            } else {
+              setDriveSyncConfig(settings.driveSyncConfig);
+              saveDriveSyncConfig(settings.driveSyncConfig);
+            }
           }
         },
         (err) => {
@@ -260,9 +306,55 @@ export default function App() {
     seededInitialSnapshots: true,
   });
 
+  const commitIncomingSnapshot = async (
+    snapshot: DailySldhSnapshot,
+    cfg: DriveSyncConfig,
+    duplicateIdsToReplace: string[] = []
+  ): Promise<void> => {
+    const now = new Date();
+    const updatedCfg: DriveSyncConfig = {
+      ...cfg,
+      lastSyncAt: `${now.toLocaleDateString('vi-VN')} ${now.toTimeString().slice(0, 8)}`,
+      lastSyncedFileName: snapshot.fileName,
+    };
+    saveDriveSyncConfig(updatedCfg);
+    setDriveConfigPendingSync(true);
+    setDriveSyncConfig(updatedCfg);
+    setActiveSnapshotId(snapshot.id);
+
+    const replaceSet = new Set(duplicateIdsToReplace);
+    setSnapshots((prev) => {
+      const filtered = prev.filter((s) => s.id !== snapshot.id && !replaceSet.has(s.id));
+      const next = [snapshot, ...filtered];
+      saveCachedDriveSnapshots(next);
+      return next;
+    });
+
+    if (firebaseUser) {
+      try {
+        for (const oldId of duplicateIdsToReplace) {
+          if (oldId !== snapshot.id) {
+            await deleteSnapshotFromFirestore(oldId);
+          }
+        }
+        await saveSnapshotToFirestore(firebaseUser.uid, snapshot);
+        await saveWorkspaceSettingsPatch(
+          firebaseUser.uid,
+          { activeSnapshotId: snapshot.id, driveSyncConfig: updatedCfg },
+          getFallbackSettingsDoc()
+        );
+        setDriveConfigPendingSync(false);
+        setCloudWarning(null);
+      } catch (err) {
+        setCloudWarning(formatFirestoreWarning(err));
+      }
+    }
+  };
+
   const handleSyncFromDrive = async (
-    overrideConfig?: DriveSyncConfig
-  ): Promise<DailySldhSnapshot> => {
+    overrideConfig?: DriveSyncConfig,
+    source: 'manual' | 'auto' = 'manual'
+  ): Promise<SyncDriveResult> => {
     const cfg = overrideConfig || driveSyncConfig;
     setIsAutoSyncingDrive(true);
     try {
@@ -272,41 +364,66 @@ export default function App() {
         cfg.driveFolderPath
       );
 
-      const now = new Date();
-      const updatedCfg: DriveSyncConfig = {
-        ...cfg,
-        lastSyncAt: `${now.toLocaleDateString('vi-VN')} ${now.toTimeString().slice(0, 8)}`,
-        lastSyncedFileName: snapshot.fileName,
-      };
-      saveDriveSyncConfig(updatedCfg);
-      setDriveSyncConfig(updatedCfg);
-      setActiveSnapshotId(snapshot.id);
+      const normalizedIncomingDate = normalizeVnDate(snapshot.reportDate);
+      const currentSnapshots = snapshotsRef.current;
+      const duplicateMatches = currentSnapshots.filter(
+        (s) => normalizeVnDate(s.reportDate) === normalizedIncomingDate
+      );
+      const isDuplicateDate = duplicateMatches.length > 0;
+      const dayInfo = getDayOfWeekInfo(snapshot.reportDate);
+      const isWeekend = dayInfo.isWeekend;
 
-      setSnapshots((prev) => {
-        const filtered = prev.filter((s) => s.id !== snapshot.id);
-        const next = [snapshot, ...filtered];
-        saveCachedDriveSnapshots(next);
-        return next;
-      });
+      const isSameAlreadySyncedFile = duplicateMatches.some(
+        (s) => s.id === snapshot.id || s.fileName === snapshot.fileName
+      );
 
-      if (firebaseUser) {
-        try {
-          await saveSnapshotToFirestore(firebaseUser.uid, snapshot);
-          await saveWorkspaceSettingsPatch(
-            firebaseUser.uid,
-            { activeSnapshotId: snapshot.id, driveSyncConfig: updatedCfg },
-            getFallbackSettingsDoc()
-          );
-          setCloudWarning(null);
-        } catch (err) {
-          setCloudWarning(formatFirestoreWarning(err));
-        }
+      // On background auto-sync, avoid re-prompting if the exact same weekday file is already loaded
+      if (source === 'auto' && !isWeekend && isSameAlreadySyncedFile) {
+        return { status: 'applied', snapshot };
       }
 
-      return snapshot;
+      if (isDuplicateDate || isWeekend) {
+        const duplicateIdsToReplace = duplicateMatches
+          .map((d) => d.id)
+          .filter((id) => id !== snapshot.id);
+        pendingCommitContextRef.current = {
+          snapshot,
+          config: cfg,
+          duplicateIdsToReplace,
+        };
+        setPendingConfirmation({
+          snapshot,
+          isDuplicateDate,
+          duplicateFiles: duplicateMatches.map((d) => d.fileName),
+          isWeekend,
+          dayLabel: dayInfo.dayLabel,
+          isSaving: false,
+        });
+        return { status: 'needs_confirmation', snapshot };
+      }
+
+      await commitIncomingSnapshot(snapshot, cfg, []);
+      return { status: 'applied', snapshot };
     } finally {
       setIsAutoSyncingDrive(false);
     }
+  };
+
+  const handleConfirmPendingIncoming = async () => {
+    const ctx = pendingCommitContextRef.current;
+    if (!ctx) return;
+    setPendingConfirmation((prev) => (prev ? { ...prev, isSaving: true } : prev));
+    try {
+      await commitIncomingSnapshot(ctx.snapshot, ctx.config, ctx.duplicateIdsToReplace);
+    } finally {
+      pendingCommitContextRef.current = null;
+      setPendingConfirmation(null);
+    }
+  };
+
+  const handleCancelPendingIncoming = () => {
+    pendingCommitContextRef.current = null;
+    setPendingConfirmation(null);
   };
 
   // Auto-sync from Google Drive once right after sign-in when configured
@@ -323,7 +440,7 @@ export default function App() {
       return;
     }
     hasAutoSyncedRef.current = true;
-    handleSyncFromDrive(driveSyncConfig).catch(() => {
+    handleSyncFromDrive(driveSyncConfig, 'auto').catch(() => {
       // Silent background failure on auto-sync; user can retry with details in Dữ liệu tab
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -346,7 +463,7 @@ export default function App() {
       const currentSlot = `${now.toISOString().slice(0, 10)}_${hh}:${mm}`;
       if (`${hh}:${mm}` === driveSyncConfig.autoSyncTime && lastScheduledSlotRef.current !== currentSlot) {
         lastScheduledSlotRef.current = currentSlot;
-        handleSyncFromDrive(driveSyncConfig).catch(() => {
+        handleSyncFromDrive(driveSyncConfig, 'auto').catch(() => {
           // Silent retry on next scheduled check or manual trigger
         });
       }
@@ -362,15 +479,33 @@ export default function App() {
     driveSyncConfig.apiToken,
   ]);
 
-  const handleUpdateDriveSyncConfig = (nextConfig: DriveSyncConfig) => {
+  const handleUpdateDriveSyncConfig = async (
+    nextConfig: DriveSyncConfig
+  ): Promise<SaveConfigResult> => {
     saveDriveSyncConfig(nextConfig);
+    setDriveConfigPendingSync(true);
     setDriveSyncConfig(nextConfig);
-    if (firebaseUser) {
-      void saveWorkspaceSettingsPatch(
+
+    if (!firebaseUser) {
+      return { cloudSaved: true };
+    }
+
+    try {
+      await saveWorkspaceSettingsPatch(
         firebaseUser.uid,
         { driveSyncConfig: nextConfig },
         getFallbackSettingsDoc()
-      ).catch((err) => setCloudWarning(formatFirestoreWarning(err)));
+      );
+      setDriveConfigPendingSync(false);
+      setCloudWarning(null);
+      return { cloudSaved: true };
+    } catch (err) {
+      const warningMsg = formatFirestoreWarning(err);
+      setCloudWarning(warningMsg);
+      return {
+        cloudSaved: false,
+        errorMessage: warningMsg,
+      };
     }
   };
 
@@ -427,31 +562,6 @@ export default function App() {
           getFallbackSettingsDoc()
         );
       }
-      setCloudWarning(null);
-    } catch (err) {
-      setCloudWarning(formatFirestoreWarning(err));
-    }
-  };
-
-  const handleRestoreInitialSnapshots = async (initialList: DailySldhSnapshot[]) => {
-    setSnapshots((prev) => {
-      const seen = new Set(initialList.map((i) => i.id));
-      const extras = prev.filter((p) => !seen.has(p.id));
-      return [...initialList, ...extras];
-    });
-    const targetId = initialList[0]?.id || 'sldh-301126';
-    setActiveSnapshotId(targetId);
-
-    if (!firebaseUser) return;
-    try {
-      for (const item of initialList) {
-        await saveSnapshotToFirestore(firebaseUser.uid, item);
-      }
-      await saveWorkspaceSettingsPatch(
-        firebaseUser.uid,
-        { activeSnapshotId: targetId, seededInitialSnapshots: true },
-        getFallbackSettingsDoc()
-      );
       setCloudWarning(null);
     } catch (err) {
       setCloudWarning(formatFirestoreWarning(err));
@@ -632,32 +742,12 @@ export default function App() {
 
       {/* Workspace Sub-Toolbar below the Top Bar */}
       <div className="bg-white border-b border-neutral-200">
-        <div className="max-w-[1440px] mx-auto px-6 py-2.5 flex flex-wrap items-center justify-end gap-4 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-neutral-500 flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Ngày số liệu:</span>
-            </span>
-            <select
-              value={activeSnapshot?.id || ''}
-              disabled={snapshots.length === 0}
-              onChange={(e) => {
-                const found = snapshots.find((s) => s.id === e.target.value);
-                if (found) handleSelectSnapshot(found);
-              }}
-              className="px-2.5 py-1 text-xs font-mono bg-[#F8F9FA] border border-neutral-300 rounded-md text-neutral-900 cursor-pointer disabled:opacity-60"
-            >
-              {snapshots.length === 0 ? (
-                <option value="">Chưa có dữ liệu</option>
-              ) : (
-                snapshots.map((snap) => (
-                  <option key={snap.id} value={snap.id}>
-                    {snap.reportDate} — {snap.fileName}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
+        <div className="max-w-[1440px] mx-auto px-6 py-2.5 text-xs">
+          <WeeklyDateSelector
+            snapshots={snapshots}
+            activeSnapshot={activeSnapshot}
+            onSelectSnapshot={handleSelectSnapshot}
+          />
         </div>
       </div>
 
@@ -766,12 +856,17 @@ export default function App() {
             isAutoSyncingDrive={isAutoSyncingDrive}
             onSelectSnapshot={handleSelectSnapshot}
             onDeleteSnapshot={handleDeleteSnapshot}
-            onRestoreInitialSnapshots={handleRestoreInitialSnapshots}
             onUpdateDriveSyncConfig={handleUpdateDriveSyncConfig}
             onSyncFromDrive={handleSyncFromDrive}
           />
         )}
       </main>
+
+      <IncomingDataConfirmModal
+        pending={pendingConfirmation}
+        onConfirm={() => void handleConfirmPendingIncoming()}
+        onCancel={handleCancelPendingIncoming}
+      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ export const DEFAULT_APPS_SCRIPT_URL =
   'https://script.google.com/macros/s/AKfycbydE-4iaGB6z2nATHr2qPzO3FkVuGL6nyTTH775u1mc9rHmA8MNL4we48aVSglrAvjn/exec';
 
 const DRIVE_SYNC_CONFIG_KEY = 'solieu4711_drive_sync_config_v1';
+const DRIVE_CONFIG_PENDING_SYNC_KEY = 'solieu4711_drive_config_pending_v1';
 const DRIVE_SNAPSHOTS_CACHE_KEY = 'solieu4711_drive_snapshots_v1';
 const MAX_CACHED_DRIVE_SNAPSHOTS = 5;
 const MAX_BASE64_BYTES = 25 * 1024 * 1024; // 25 MB safety ceiling
@@ -102,6 +103,26 @@ export const saveDriveSyncConfig = (config: DriveSyncConfig): void => {
     localStorage.setItem(DRIVE_SYNC_CONFIG_KEY, JSON.stringify(config));
   } catch {
     // Ignore storage quota / private mode failures
+  }
+};
+
+export const setDriveConfigPendingSync = (pending: boolean): void => {
+  try {
+    if (pending) {
+      localStorage.setItem(DRIVE_CONFIG_PENDING_SYNC_KEY, '1');
+    } else {
+      localStorage.removeItem(DRIVE_CONFIG_PENDING_SYNC_KEY);
+    }
+  } catch {
+    // Ignore storage quota / private mode failures
+  }
+};
+
+export const hasDriveConfigPendingSync = (): boolean => {
+  try {
+    return localStorage.getItem(DRIVE_CONFIG_PENDING_SYNC_KEY) === '1';
+  } catch {
+    return false;
   }
 };
 
@@ -201,7 +222,7 @@ export const fetchLatestSldhFromAppsScript = async (
   if (!payload.ok) {
     if ((payload.error || '').toLowerCase().includes('unauthorized')) {
       throw new Error(
-        'Mã bí mật (API_TOKEN) chưa khớp với mã bạn đặt trong Google Apps Script. Vui lòng nhập đúng giá trị API_TOKEN rồi thử lại.'
+        'Mã kích hoạt đồng bộ chưa khớp với mã bạn đặt trong Google Apps Script. Vui lòng nhập đúng giá trị rồi thử lại.'
       );
     }
     throw new Error(payload.error || 'Google Apps Script trả về lỗi khi đọc thư mục SOLIEU.');
