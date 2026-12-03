@@ -1025,7 +1025,7 @@ export const exportTwoSheetSldhWorkbook = (
   const chiTietAoA: (string | number)[][] = [
     [snapshot.titleLine, '', '', `Kỳ báo cáo: ${PERIOD_MODE_LABELS[periodMode]}`, ''],
     ['Báo cáo Số liệu Điều hành Tổng hợp', '', '', snapshot.fxLine, ''],
-    ['Code', 'TT', 'Chỉ Tiêu', 'Số liệu thực hiện', 'Ngày số liệu'],
+    ['Code', 'TT', 'Chỉ tiêu', 'Số liệu thực hiện', 'Ngày số liệu'],
   ];
 
   snapshot.detailRows.forEach((row) => {

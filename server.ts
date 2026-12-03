@@ -34,7 +34,15 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
 
+  app.options('/api/ai/suggest-directive', (_req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.sendStatus(204);
+  });
+
   app.post('/api/ai/suggest-directive', async (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({

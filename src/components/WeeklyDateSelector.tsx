@@ -121,7 +121,7 @@ export const WeeklyDateSelector: React.FC<WeeklyDateSelectorProps> = ({
         <button
           type="button"
           onClick={() => setWeekMonday((prev) => addDays(prev, -7))}
-          className="p-1.5 bg-[#F8F9FA] border border-neutral-300 hover:bg-neutral-100 rounded-md text-neutral-700 cursor-pointer transition-colors"
+          className="h-7 w-7 bg-[#F8F9FA] border border-neutral-300 hover:bg-neutral-100 rounded-md text-neutral-700 inline-flex items-center justify-center cursor-pointer transition-colors"
           aria-label="Tuần trước"
           title="Tuần trước"
         >
@@ -154,7 +154,7 @@ export const WeeklyDateSelector: React.FC<WeeklyDateSelectorProps> = ({
                     ? `${info.dayLabel} ${dateKey} — ${targetSnap.fileName}`
                     : `${info.dayLabel} ${dateKey} (Chưa có dữ liệu)`
                 }
-                className={`px-2.5 py-1 rounded-md border text-[11px] font-mono tabular-nums transition-colors inline-flex items-center gap-1.5 ${
+                className={`h-7 px-2.5 rounded-md border text-[11px] font-mono tabular-nums transition-colors inline-flex items-center gap-1.5 ${
                   isSelected
                     ? 'bg-[#A61C3C] text-white border-[#A61C3C] font-semibold cursor-pointer'
                     : hasData
@@ -175,7 +175,7 @@ export const WeeklyDateSelector: React.FC<WeeklyDateSelectorProps> = ({
         <button
           type="button"
           onClick={() => setWeekMonday((prev) => addDays(prev, 7))}
-          className="p-1.5 bg-[#F8F9FA] border border-neutral-300 hover:bg-neutral-100 rounded-md text-neutral-700 cursor-pointer transition-colors"
+          className="h-7 w-7 bg-[#F8F9FA] border border-neutral-300 hover:bg-neutral-100 rounded-md text-neutral-700 inline-flex items-center justify-center cursor-pointer transition-colors"
           aria-label="Tuần sau"
           title="Tuần sau"
         >
@@ -188,7 +188,7 @@ export const WeeklyDateSelector: React.FC<WeeklyDateSelectorProps> = ({
             type="button"
             disabled={snapshots.length === 0}
             onClick={() => setIsCalendarOpen((prev) => !prev)}
-            className={`px-2.5 py-1 border rounded-md inline-flex items-center gap-1.5 text-[11px] font-medium cursor-pointer disabled:opacity-40 transition-colors ${
+            className={`h-7 px-2.5 border rounded-md inline-flex items-center gap-1.5 text-[11px] font-medium cursor-pointer disabled:opacity-40 transition-colors ${
               isCalendarOpen
                 ? 'bg-[#A61C3C] text-white border-[#A61C3C]'
                 : 'bg-[#F8F9FA] border-neutral-300 text-neutral-700 hover:bg-neutral-100'

@@ -291,21 +291,87 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
   const directives = externalDirectives && externalDirectives.length > 0 ? externalDirectives : localDirectives;
 
   const getRow = (stt: number) => snapshot.tomTatRows.find((r) => r.stt === stt);
+  const getDetailVal = (code: string, fallback = 0): number => {
+    const clean = code.replace(/^0+/, '') || code;
+    const found = snapshot.detailRows.find(
+      (r) => r.code === code || (r.code.replace(/^0+/, '') || r.code) === clean
+    );
+    if (!found) return fallback;
+    if (
+      found.isPercent &&
+      Math.abs(found.khanhSon) <= 5 &&
+      !found.khanhSonText.startsWith(String(found.khanhSon))
+    ) {
+      return Number((found.khanhSon * 100).toFixed(2));
+    }
+    return found.khanhSon;
+  };
+
+  // 01. Nguồn vốn
   const nvCurrent = getRow(1)?.ngayHomNay ?? 607996;
   const nvPlanYear = getRow(1)?.khNamNay ?? 679000;
+  // 02. Dư nợ
   const dnCurrent = getRow(3)?.ngayHomNay ?? 198821;
   const dnPlanYear = getRow(3)?.khNamNay ?? 202000;
+  // 03. Tỷ lệ nợ xấu
+  const nxlCurrent = getRow(7)?.ngayHomNay ?? 0.09;
+  const nxlPlanYear = getRow(7)?.khNamNay ?? 0.3;
+  const nplBalance = getDetailVal('50000', 179);
+  // 04. Thu dịch vụ
   const dvCurrent = getRow(11)?.ngayHomNay ?? 2142;
   const dvPlanYear = getRow(11)?.khNamNay ?? 2324;
+  // 05. Trích lập dự phòng
+  const dprrCurrent = getRow(10)?.ngayHomNay ?? 0;
+  const dprrPlanYear = getRow(10)?.khNamNay ?? 0;
+  // 06. Thu nợ XLRR
+  const xlrrCurrent = getRow(9)?.ngayHomNay ?? 37;
+  const xlrrPlanYear = getRow(9)?.khNamNay ?? 35;
+  // 07. CLTC sau TLDP
   const tcCurrent = getRow(12)?.ngayHomNay ?? 12696;
   const tcPlanYear = getRow(12)?.khNamNay ?? 17608;
+  // 08. Khách hàng (Tiền gửi & Tiền vay)
+  const khtgCurrent = getRow(14)?.ngayHomNay ?? 0;
+  const khtgPlanYear = getRow(14)?.khNamNay ?? 0;
+  const khtvCurrent = getRow(17)?.ngayHomNay ?? 0;
+  const khtvPlanYear = getRow(17)?.khNamNay ?? 0;
 
-  // Interactive Planner Inputs
+  const staffCount = Math.max(1, Math.round(getDetailVal('93203', 11)) || 11);
+  const cbtdCount = Math.max(1, Math.round(getDetailVal('93204', 4)) || 4);
+
+  // Interactive Planner Inputs (all 8 indicators)
   const [targetNv, setTargetNv] = useState<number>(nvPlanYear);
   const [targetDn, setTargetDn] = useState<number>(dnPlanYear);
+  const [targetNxl, setTargetNxl] = useState<number>(nxlPlanYear);
   const [targetDv, setTargetDv] = useState<number>(dvPlanYear);
+  const [targetDprr, setTargetDprr] = useState<number>(dprrPlanYear);
+  const [targetXlrr, setTargetXlrr] = useState<number>(xlrrPlanYear);
   const [targetTc, setTargetTc] = useState<number>(tcPlanYear);
+  const [targetKhtg, setTargetKhtg] = useState<number>(khtgPlanYear);
+  const [targetKhtv, setTargetKhtv] = useState<number>(khtvPlanYear);
   const [workDaysLeft, setWorkDaysLeft] = useState<number>(23);
+
+  useEffect(() => {
+    setTargetNv(nvPlanYear);
+    setTargetDn(dnPlanYear);
+    setTargetNxl(nxlPlanYear);
+    setTargetDv(dvPlanYear);
+    setTargetDprr(dprrPlanYear);
+    setTargetXlrr(xlrrPlanYear);
+    setTargetTc(tcPlanYear);
+    setTargetKhtg(khtgPlanYear);
+    setTargetKhtv(khtvPlanYear);
+  }, [
+    snapshot.id,
+    nvPlanYear,
+    dnPlanYear,
+    nxlPlanYear,
+    dvPlanYear,
+    dprrPlanYear,
+    xlrrPlanYear,
+    tcPlanYear,
+    khtgPlanYear,
+    khtvPlanYear,
+  ]);
 
   // Add new directive form state
   const [showAdd, setShowAdd] = useState(false);
@@ -320,7 +386,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
   const [isAiSuggestingAdd, setIsAiSuggestingAdd] = useState(false);
   const [aiAddError, setAiAddError] = useState<string | null>(null);
 
-  // Inline edit state ("Điều chỉnh định hướng")
+  // Inline edit state ("Sửa")
   const [editingDirectiveId, setEditingDirectiveId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<KhanhSonDirective | null>(null);
   const [isAiSuggestingEdit, setIsAiSuggestingEdit] = useState(false);
@@ -328,13 +394,157 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
 
   const nvGap = targetNv - nvCurrent;
   const dnGap = targetDn - dnCurrent;
+  const nxlMargin = Number((targetNxl - nxlCurrent).toFixed(2));
+  const maxNplAllowed = Math.round((Math.max(0, targetDn) * Math.max(0, targetNxl)) / 100);
   const dvGap = targetDv - dvCurrent;
+  const dprrGap = targetDprr - dprrCurrent;
+  const xlrrGap = targetXlrr - xlrrCurrent;
   const tcGap = targetTc - tcCurrent;
+  const khtgGap = targetKhtg - khtgCurrent;
+  const khtvGap = targetKhtv - khtvCurrent;
 
   const nvPerDay = workDaysLeft > 0 ? Math.round(nvGap / workDaysLeft) : 0;
   const dnPerDay = workDaysLeft > 0 ? Math.round(dnGap / workDaysLeft) : 0;
   const dvPerDay = workDaysLeft > 0 ? Number((dvGap / workDaysLeft).toFixed(1)) : 0;
-  const projectedSalaryCoeff = Number(Math.min(1.3, (targetTc / tcPlanYear) * 1.0).toFixed(2));
+  const dprrPerDay = workDaysLeft > 0 ? Math.round(dprrGap / workDaysLeft) : 0;
+  const tcPerDay = workDaysLeft > 0 ? Math.round(tcGap / workDaysLeft) : 0;
+  const projectedSalaryCoeff = Number(
+    Math.min(1.3, tcPlanYear > 0 ? (targetTc / tcPlanYear) * 1.0 : 1.0).toFixed(2)
+  );
+
+  const buildStaticSnapshotAnalysis = (
+    topicHint: string,
+    departmentHint: string
+  ): AiSuggestedDirective => {
+    const getDetail = (code: string) => {
+      const clean = code.replace(/^0+/, '') || code;
+      return snapshot.detailRows.find(
+        (r) => r.code === code || (r.code.replace(/^0+/, '') || r.code) === clean
+      );
+    };
+
+    const rNv = getRow(1);
+    const rDn = getRow(3);
+    const rNxl = getRow(7);
+    const rNn2 = getRow(8);
+    const rXlrr = getRow(9);
+    const rDv = getRow(11);
+    const rTc = getRow(12);
+    const rKhtg = getRow(14);
+    const dcvnb = getDetail('93102');
+    const dcvnbTh = getDetail('93100');
+    const dcvnbHm = getDetail('93101');
+    const casa = getDetail('11100');
+    const nplBal = getDetail('50000');
+    const g2Bal = getDetail('36000');
+
+    const nvGapNow = nvPlanYear - nvCurrent;
+    const dnGapNow = dnPlanYear - dnCurrent;
+    const dvGapNow = dvPlanYear - dvCurrent;
+    const tcGapNow = tcPlanYear - tcCurrent;
+
+    const nvPct = rNv?.soKeHoachNamPct ?? (nvPlanYear > 0 ? Number(((nvCurrent / nvPlanYear) * 100).toFixed(2)) : 0);
+    const dnPct = rDn?.soKeHoachNamPct ?? (dnPlanYear > 0 ? Number(((dnCurrent / dnPlanYear) * 100).toFixed(2)) : 0);
+    const dvPct = rDv?.soKeHoachNamPct ?? (dvPlanYear > 0 ? Number(((dvCurrent / dvPlanYear) * 100).toFixed(2)) : 0);
+    const tcPct = rTc?.soKeHoachNamPct ?? (tcPlanYear > 0 ? Number(((tcCurrent / tcPlanYear) * 100).toFixed(2)) : 0);
+
+    const parsedDate = parseVnDate(snapshot.reportDate) || new Date();
+    const deadlineDate = new Date(parsedDate.getFullYear(), parsedDate.getMonth() + 1, 0);
+    const defaultDeadline = formatVnDate(deadlineDate);
+
+    const candidates: Array<{ key: string; score: number; item: AiSuggestedDirective }> = [
+      {
+        key: 'nguonvon',
+        score: nvGapNow > 0 ? Math.max(10, 100 - nvPct) : 5,
+        item: {
+          title: `Tăng tốc huy động nguồn vốn bù đắp thiếu hụt kế hoạch (${formatSldhNumber(nvGapNow)} trđ)`,
+          codeRef: 'Nguồn vốn',
+          pillar: 'Nguồn vốn & Thanh khoản',
+          currentDiagnosis: `Tại ngày ${snapshot.reportDate}, nguồn vốn đạt ${formatSldhNumber(nvCurrent)} trđ (${formatSldhNumber(nvPct, 2, true)} KH năm ${formatSldhNumber(nvPlanYear)} trđ), chênh lệch đầu tháng ${formatSldhNumber(rNv?.soDauThangAbs ?? 0)} trđ.${dcvnb ? ` Chênh lệch hạn mức ĐCVNB VNĐ hiện ở mức ${formatSldhNumber(dcvnb.khanhSon)} trđ (TH ${formatSldhNumber(dcvnbTh?.khanhSon)} / HM ${formatSldhNumber(dcvnbHm?.khanhSon)} trđ).` : ''}`,
+          quantitativeTarget: `Phấn đấu huy động tăng ròng tối thiểu +${formatSldhNumber(Math.max(0, Math.round(nvGapNow / 2)))} đến +${formatSldhNumber(Math.max(0, nvGapNow))} trđ để nâng tỷ lệ hoàn thành KH năm vượt 95%; duy trì tỷ lệ CASA quanh mức ${casa?.khanhSonText || '31,72%'}.`,
+          actionPlan: `Rà soát danh sách khách hàng tiền gửi lớn (${formatSldhNumber(rKhtg?.ngayHomNay)} KH), giữ vững nguồn tiền gửi thanh toán từ đơn vị hành chính sự nghiệp và đẩy mạnh gửi tiết kiệm kỳ hạn 6–12 tháng trên kênh số.`,
+          assignedUnit: departmentHint || 'Phòng KH',
+          deadline: defaultDeadline,
+        },
+      },
+      {
+        key: 'taichinh',
+        score: tcGapNow > 0 ? Math.max(10, 100 - tcPct) : 4,
+        item: {
+          title: `Đẩy mạnh thu lãi & tối ưu chi phí để hoàn thành CLTC sau TLDP (${formatSldhNumber(tcCurrent)} / ${formatSldhNumber(tcPlanYear)} trđ)`,
+          codeRef: 'Tài chính',
+          pillar: 'Hiệu quả tài chính CLTC',
+          currentDiagnosis: `Lũy kế đến ${snapshot.reportDate}, chênh lệch thu chi sau trích lập dự phòng đạt ${formatSldhNumber(tcCurrent)} trđ, hoàn thành ${formatSldhNumber(tcPct, 2, true)} KH năm (${formatSldhNumber(tcPlanYear)} trđ), còn cần tăng thêm ${formatSldhNumber(Math.max(0, tcGapNow))} trđ.`,
+          quantitativeTarget: `Hoàn thành >= 100% chỉ tiêu tài chính (${formatSldhNumber(tcPlanYear)} trđ), đảm bảo thu lãi thực thu đạt > 99% lãi phải thu phát sinh trong kỳ.`,
+          actionPlan: `Phối hợp thu hồi kịp thời lãi đến hạn các khoản vay nông nghiệp và bán lẻ, kết hợp kiểm soát chi phí huy động vốn bằng cách gia tăng tỷ trọng tiền gửi không kỳ hạn.`,
+          assignedUnit: departmentHint || 'Phòng KTNQ',
+          deadline: defaultDeadline,
+        },
+      },
+      {
+        key: 'duno',
+        score: dnGapNow > 0 ? Math.max(8, 100 - dnPct) : 3,
+        item: {
+          title: `Giải ngân tín dụng trọng tâm hoàn thành KH dư nợ (${formatSldhNumber(dnCurrent)} / ${formatSldhNumber(dnPlanYear)} trđ)`,
+          codeRef: 'Dư nợ',
+          pillar: 'Tăng trưởng tín dụng',
+          currentDiagnosis: `Tổng dư nợ tại ${snapshot.reportDate} đạt ${formatSldhNumber(dnCurrent)} trđ (${formatSldhNumber(dnPct, 2, true)} KH năm), tăng/giảm ${formatSldhNumber(rDn?.soDauThangAbs ?? 0)} trđ so với đầu tháng; còn thiếu ${formatSldhNumber(Math.max(0, dnGapNow))} trđ so với KH năm.`,
+          quantitativeTarget: `Giải ngân ròng thêm tối thiểu +${formatSldhNumber(Math.max(500, dnGapNow))} trđ vào phân khúc nông nghiệp nông thôn và khách hàng bán lẻ an toàn.`,
+          actionPlan: `Tập trung thẩm định nhanh các hồ sơ vay vốn sản xuất nông nghiệp chủ lực trên địa bàn, đảm bảo tăng trưởng đi đôi với kiểm soát chuẩn hóa mục đích sử dụng vốn.`,
+          assignedUnit: departmentHint || 'Phòng KH',
+          deadline: defaultDeadline,
+        },
+      },
+      {
+        key: 'dichvu',
+        score: dvGapNow > 0 ? Math.max(6, 100 - dvPct) : 2,
+        item: {
+          title: `Thúc đẩy thu dịch vụ phấn đấu hoàn thành vượt KH năm (${formatSldhNumber(dvCurrent)} / ${formatSldhNumber(dvPlanYear)} trđ)`,
+          codeRef: 'Dịch vụ',
+          pillar: 'Thu dịch vụ & Ngân hàng số',
+          currentDiagnosis: `Thu dịch vụ tại ${snapshot.reportDate} đạt ${formatSldhNumber(dvCurrent)} trđ (${formatSldhNumber(dvPct, 2, true)} KH năm ${formatSldhNumber(dvPlanYear)} trđ), còn thiếu ${formatSldhNumber(Math.max(0, dvGapNow))} trđ để cán đích kế hoạch.`,
+          quantitativeTarget: `Thu dịch vụ bổ sung tối thiểu +${formatSldhNumber(Math.max(50, dvGapNow))} trđ thông qua thanh toán không dùng tiền mặt, thu phí thẻ, Agribank Plus và bảo hiểm ABIC.`,
+          actionPlan: `Gắn chỉ tiêu bán chéo dịch vụ ngân hàng điện tử và bảo hiểm tín dụng vào từng hồ sơ giải ngân mới; vận động toàn thể CBNV giới thiệu khách hàng mở tài khoản thanh toán.`,
+          assignedUnit: departmentHint || 'Toàn thể CBNV',
+          deadline: defaultDeadline,
+        },
+      },
+      {
+        key: 'chatluong',
+        score: (rNxl?.ngayHomNay ?? 0) > 0.2 ? 25 : 4,
+        item: {
+          title: `Kiểm soát chặt chất lượng tín dụng, giữ tỷ lệ nợ xấu ${formatSldhNumber(rNxl?.ngayHomNay, 2, true)} & xử lý nợ nhóm 2`,
+          codeRef: 'Nợ xấu',
+          pillar: 'Chất lượng tín dụng',
+          currentDiagnosis: `Tại ${snapshot.reportDate}, tỷ lệ nợ xấu ở mức ${formatSldhNumber(rNxl?.ngayHomNay, 2, true)} (${formatSldhNumber(nplBal?.khanhSon)} trđ), nợ nhóm 2 ở mức ${formatSldhNumber(rNn2?.ngayHomNay, 2, true)} (${formatSldhNumber(g2Bal?.khanhSon)} trđ) và thu nợ XLRR đạt ${formatSldhNumber(rXlrr?.ngayHomNay)} trđ.`,
+          quantitativeTarget: `Giữ tỷ lệ nợ xấu nội bảng ổn định dưới mức trần KH ${formatSldhNumber(rNxl?.khNamNay ?? 0.3, 2, true)} và kéo giảm dư nợ nhóm 2 tối thiểu 20% trong kỳ.`,
+          actionPlan: `Rà soát, đôn đốc khách hàng có dư nợ nhóm 2 trước kỳ trả nợ định kỳ; lập phương án thu hồi nợ XLRR gắn trách nhiệm từng cán bộ phụ trách địa bàn.`,
+          assignedUnit: departmentHint || 'BGĐ',
+          deadline: defaultDeadline,
+        },
+      },
+    ];
+
+    const hintLower = topicHint.trim().toLowerCase();
+    if (hintLower) {
+      const matched = candidates.find(
+        (c) =>
+          (hintLower.includes('vốn') && c.key === 'nguonvon') ||
+          (hintLower.includes('nợ xấu') && c.key === 'chatluong') ||
+          (hintLower.includes('dư nợ') && c.key === 'duno') ||
+          (hintLower.includes('dịch vụ') && c.key === 'dichvu') ||
+          (hintLower.includes('tài chính') && c.key === 'taichinh')
+      );
+      if (matched) return matched.item;
+    }
+
+    const existingLower = directives.map((d) => d.title.toLowerCase());
+    const sorted = [...candidates].sort((a, b) => b.score - a.score);
+    const nonDuplicate = sorted.find(
+      (c) => !existingLower.some((t) => t.includes(c.item.codeRef.toLowerCase()))
+    );
+    return (nonDuplicate || sorted[0]).item;
+  };
 
   const requestAiSuggestion = async (
     topicHint: string,
@@ -349,34 +559,40 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
       soDauNamPct: r.soDauNamPct,
     }));
 
-    const res = await fetch('/api/ai/suggest-directive', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        reportDate: snapshot.reportDate,
-        titleLine: snapshot.titleLine,
-        summaryMetrics: {
-          nvCurrent,
-          nvPlanYear,
-          dnCurrent,
-          dnPlanYear,
-          dvCurrent,
-          dvPlanYear,
-          tcCurrent,
-          tcPlanYear,
-        },
-        tomTatSummary,
-        existingTitles: directives.map((d) => d.title),
-        topicHint,
-        departmentHint,
-      }),
-    });
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+    const endpoint = apiBase ? `${apiBase}/api/ai/suggest-directive` : '/api/ai/suggest-directive';
+
+    let res: Response;
+    try {
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reportDate: snapshot.reportDate,
+          titleLine: snapshot.titleLine,
+          summaryMetrics: {
+            nvCurrent,
+            nvPlanYear,
+            dnCurrent,
+            dnPlanYear,
+            dvCurrent,
+            dvPlanYear,
+            tcCurrent,
+            tcPlanYear,
+          },
+          tomTatSummary,
+          existingTitles: directives.map((d) => d.title),
+          topicHint,
+          departmentHint,
+        }),
+      });
+    } catch {
+      return buildStaticSnapshotAnalysis(topicHint, departmentHint);
+    }
 
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
-      throw new Error(
-        'Máy chủ AI không khả dụng trên môi trường tĩnh này. Vui lòng sử dụng phiên bản đầy đủ để phân tích AI.'
-      );
+      return buildStaticSnapshotAnalysis(topicHint, departmentHint);
     }
 
     const data = (await res.json()) as Partial<AiSuggestedDirective> & { error?: string };
@@ -576,7 +792,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
         </div>
       </section>
 
-      {/* Section 2: Interactive Target & Daily Quota Calculator */}
+      {/* Section 2: Interactive Target & Daily Quota Calculator (All 8 Indicators) */}
       <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-4">
           <div className="flex items-center gap-2.5">
@@ -591,8 +807,13 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             onClick={() => {
               setTargetNv(nvPlanYear);
               setTargetDn(dnPlanYear);
+              setTargetNxl(nxlPlanYear);
               setTargetDv(dvPlanYear);
+              setTargetDprr(dprrPlanYear);
+              setTargetXlrr(xlrrPlanYear);
               setTargetTc(tcPlanYear);
+              setTargetKhtg(khtgPlanYear);
+              setTargetKhtv(khtvPlanYear);
               setWorkDaysLeft(23);
             }}
             className="px-3 py-1.5 text-xs font-medium text-neutral-600 bg-neutral-100 hover:bg-neutral-200 rounded-lg flex items-center gap-1 cursor-pointer"
@@ -602,12 +823,14 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-          <div className="lg:col-span-6 space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Left Inputs: All 8 Indicators */}
+          <div className="lg:col-span-6 flex flex-col justify-between gap-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* 01. Nguồn vốn */}
               <div>
                 <label className="block font-medium text-neutral-700 mb-1">
-                  Mục tiêu Nguồn vốn cuối kỳ (Triệu đ)
+                  01. Mục tiêu Nguồn vốn (Triệu đ)
                 </label>
                 <input
                   type="number"
@@ -616,13 +839,14 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
                 />
                 <span className="text-[11px] text-neutral-400 font-mono">
-                  Hiện tại: {formatSldhNumber(nvCurrent)} · KH Năm: 679.000
+                  Hiện tại: {formatSldhNumber(nvCurrent)} · KH Năm: {formatSldhNumber(nvPlanYear)}
                 </span>
               </div>
 
+              {/* 02. Dư nợ */}
               <div>
                 <label className="block font-medium text-neutral-700 mb-1">
-                  Mục tiêu Dư nợ cuối kỳ (Triệu đ)
+                  02. Mục tiêu Dư nợ (Triệu đ)
                 </label>
                 <input
                   type="number"
@@ -631,13 +855,31 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
                 />
                 <span className="text-[11px] text-neutral-400 font-mono">
-                  Hiện tại: {formatSldhNumber(dnCurrent)} · KH Năm: 202.000
+                  Hiện tại: {formatSldhNumber(dnCurrent)} · KH Năm: {formatSldhNumber(dnPlanYear)}
                 </span>
               </div>
 
+              {/* 03. Tỷ lệ nợ xấu */}
               <div>
                 <label className="block font-medium text-neutral-700 mb-1">
-                  Mục tiêu Thu dịch vụ cả năm (Triệu đ)
+                  03. Trần Tỷ lệ nợ xấu (%)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={targetNxl}
+                  onChange={(e) => setTargetNxl(Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                />
+                <span className="text-[11px] text-neutral-400 font-mono">
+                  Hiện tại: {formatSldhNumber(nxlCurrent, 2, true)} · KH Năm: ≤ {formatSldhNumber(nxlPlanYear, 2, true)}
+                </span>
+              </div>
+
+              {/* 04. Thu dịch vụ */}
+              <div>
+                <label className="block font-medium text-neutral-700 mb-1">
+                  04. Mục tiêu Thu dịch vụ (Triệu đ)
                 </label>
                 <input
                   type="number"
@@ -646,13 +888,46 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
                 />
                 <span className="text-[11px] text-neutral-400 font-mono">
-                  Hiện tại: {formatSldhNumber(dvCurrent)} · KH Năm: 2.324
+                  Hiện tại: {formatSldhNumber(dvCurrent)} · KH Năm: {formatSldhNumber(dvPlanYear)}
                 </span>
               </div>
 
+              {/* 05. Trích lập dự phòng */}
               <div>
                 <label className="block font-medium text-neutral-700 mb-1">
-                  Mục tiêu Tài chính sau TLDP (Triệu đ)
+                  05. Mục tiêu Trích lập dự phòng (Triệu đ)
+                </label>
+                <input
+                  type="number"
+                  value={targetDprr}
+                  onChange={(e) => setTargetDprr(Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                />
+                <span className="text-[11px] text-neutral-400 font-mono">
+                  Hiện tại: {formatSldhNumber(dprrCurrent)} · KH Năm: {formatSldhNumber(dprrPlanYear)}
+                </span>
+              </div>
+
+              {/* 06. Thu nợ XLRR */}
+              <div>
+                <label className="block font-medium text-neutral-700 mb-1">
+                  06. Mục tiêu Thu nợ XLRR (Triệu đ)
+                </label>
+                <input
+                  type="number"
+                  value={targetXlrr}
+                  onChange={(e) => setTargetXlrr(Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                />
+                <span className="text-[11px] text-neutral-400 font-mono">
+                  Hiện tại: {formatSldhNumber(xlrrCurrent)} · KH Năm: {formatSldhNumber(xlrrPlanYear)}
+                </span>
+              </div>
+
+              {/* 07. CLTC sau TLDP */}
+              <div>
+                <label className="block font-medium text-neutral-700 mb-1">
+                  07. Mục tiêu Tài chính sau TLDP (Triệu đ)
                 </label>
                 <input
                   type="number"
@@ -661,12 +936,45 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
                 />
                 <span className="text-[11px] text-neutral-400 font-mono">
-                  Hiện tại: {formatSldhNumber(tcCurrent)} · KH Năm: 17.608
+                  Hiện tại: {formatSldhNumber(tcCurrent)} · KH Năm: {formatSldhNumber(tcPlanYear)}
                 </span>
+              </div>
+
+              {/* 08. Số liệu khách hàng */}
+              <div>
+                <label className="block font-medium text-neutral-700 mb-1">
+                  08. Mục tiêu Khách hàng (TG / TV)
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <input
+                      type="number"
+                      aria-label="Mục tiêu KH tiền gửi"
+                      value={targetKhtg}
+                      onChange={(e) => setTargetKhtg(Number(e.target.value) || 0)}
+                      className="w-full px-2.5 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                    />
+                    <span className="block text-[10px] text-neutral-400 font-mono mt-0.5">
+                      TG: {formatSldhNumber(khtgCurrent)}/{formatSldhNumber(khtgPlanYear)}
+                    </span>
+                  </div>
+                  <div>
+                    <input
+                      type="number"
+                      aria-label="Mục tiêu KH tiền vay"
+                      value={targetKhtv}
+                      onChange={(e) => setTargetKhtv(Number(e.target.value) || 0)}
+                      className="w-full px-2.5 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                    />
+                    <span className="block text-[10px] text-neutral-400 font-mono mt-0.5">
+                      TV: {formatSldhNumber(khtvCurrent)}/{formatSldhNumber(khtvPlanYear)}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-3 border-t border-neutral-200">
               <label className="block font-medium text-neutral-700 mb-1">
                 Số ngày làm việc còn lại để hoàn thành mục tiêu: <strong>{workDaysLeft} ngày</strong>
               </label>
@@ -681,64 +989,139 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             </div>
           </div>
 
-          {/* Right Computed Quotas */}
+          {/* Right Computed Quotas: All 8 Indicators */}
           <div className="lg:col-span-6 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-5 flex flex-col justify-between space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {/* 01. Nguồn vốn */}
               <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
-                <div className="text-neutral-500">Nguồn vốn cần huy động thêm</div>
-                <div className="text-lg font-bold font-mono text-[#A61C3C] tabular-nums">
+                <div className="text-neutral-500">01. Nguồn vốn cần huy động thêm</div>
+                <div className="text-base font-bold font-mono text-[#A61C3C] tabular-nums">
                   {nvGap >= 0 ? `+${formatSldhNumber(nvGap)}` : formatSldhNumber(nvGap)} trđ
                 </div>
-                <div className="font-mono text-neutral-600 tabular-nums">
+                <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
                   {formatSldhNumber(Math.max(0, nvPerDay))} trđ/ngày ·{' '}
-                  <strong>{formatSldhNumber(Math.max(0, Math.round(nvGap / 11)))} trđ/CBNV</strong>
+                  <strong>{formatSldhNumber(Math.max(0, Math.round(nvGap / staffCount)))} trđ/CBNV</strong>
                 </div>
               </div>
 
+              {/* 02. Dư nợ */}
               <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
-                <div className="text-neutral-500">Dư nợ cần giải ngân thêm</div>
-                <div className="text-lg font-bold font-mono text-[#0E7C47] tabular-nums">
+                <div className="text-neutral-500">02. Dư nợ cần giải ngân thêm</div>
+                <div className="text-base font-bold font-mono text-[#0E7C47] tabular-nums">
                   {dnGap >= 0 ? `+${formatSldhNumber(dnGap)}` : formatSldhNumber(dnGap)} trđ
                 </div>
-                <div className="font-mono text-neutral-600 tabular-nums">
+                <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
                   {formatSldhNumber(Math.max(0, dnPerDay))} trđ/ngày ·{' '}
-                  <strong>{formatSldhNumber(Math.max(0, Math.round(dnGap / 4)))} trđ/CBTD</strong>
+                  <strong>{formatSldhNumber(Math.max(0, Math.round(dnGap / cbtdCount)))} trđ/CBTD</strong>
                 </div>
               </div>
 
+              {/* 03. Tỷ lệ nợ xấu */}
               <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
-                <div className="text-neutral-500">Thu dịch vụ cần thu thêm</div>
-                <div className="text-lg font-bold font-mono text-neutral-900 tabular-nums">
+                <div className="text-neutral-500">03. Kiểm soát tỷ lệ nợ xấu</div>
+                <div
+                  className={`text-base font-bold font-mono tabular-nums ${
+                    nxlMargin >= 0 ? 'text-[#0E7C47]' : 'text-[#DC2626]'
+                  }`}
+                >
+                  {nxlMargin >= 0
+                    ? `An toàn (dư địa ${formatSldhNumber(nxlMargin, 2, true)})`
+                    : `Cần giảm ${formatSldhNumber(Math.abs(nxlMargin), 2, true)}`}
+                </div>
+                <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
+                  Hiện tại: {formatSldhNumber(nplBalance)} trđ · Trần tối đa:{' '}
+                  <strong>{formatSldhNumber(maxNplAllowed)} trđ</strong>
+                </div>
+              </div>
+
+              {/* 04. Thu dịch vụ */}
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+                <div className="text-neutral-500">04. Thu dịch vụ cần thu thêm</div>
+                <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   {dvGap >= 0 ? `+${formatSldhNumber(dvGap)}` : formatSldhNumber(dvGap)} trđ
                 </div>
-                <div className="font-mono text-neutral-600 tabular-nums">
-                  Bình quân: <strong>{dvPerDay} trđ/ngày</strong> ({Math.round(dvGap / 11)} trđ/CBNV)
+                <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
+                  {dvPerDay} trđ/ngày ·{' '}
+                  <strong>{formatSldhNumber(Math.max(0, Math.round(dvGap / staffCount)))} trđ/CBNV</strong>
                 </div>
               </div>
 
+              {/* 05. Trích lập dự phòng */}
               <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
-                <div className="text-neutral-500">CLTC sau TLDP cần tăng thêm & Hệ số lương</div>
-                <div className="text-lg font-bold font-mono text-[#0E7C47] tabular-nums">
-                  +{formatSldhNumber(Math.max(0, tcGap))} trđ
+                <div className="text-neutral-500">05. Trích lập dự phòng còn lại</div>
+                <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
+                  {dprrGap >= 0 ? `+${formatSldhNumber(dprrGap)}` : formatSldhNumber(dprrGap)} trđ
                 </div>
-                <div className="font-mono text-neutral-600 tabular-nums">
-                  Hệ số lương dự kiến: <strong>{projectedSalaryCoeff.toFixed(2)}</strong>
+                <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
+                  {formatSldhNumber(Math.max(0, dprrPerDay))} trđ/ngày ·{' '}
+                  <strong>
+                    {targetDprr > 0
+                      ? formatSldhNumber((dprrCurrent / targetDprr) * 100, 2, true)
+                      : '0,00%'}
+                  </strong>{' '}
+                  mục tiêu
+                </div>
+              </div>
+
+              {/* 06. Thu nợ XLRR */}
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+                <div className="text-neutral-500">06. Thu nợ XLRR so với mục tiêu</div>
+                <div
+                  className={`text-base font-bold font-mono tabular-nums ${
+                    xlrrGap <= 0 ? 'text-[#0E7C47]' : 'text-[#A61C3C]'
+                  }`}
+                >
+                  {xlrrGap <= 0
+                    ? `Vượt +${formatSldhNumber(Math.abs(xlrrGap))} trđ`
+                    : `Cần thu thêm +${formatSldhNumber(xlrrGap)} trđ`}
+                </div>
+                <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
+                  Bình quân:{' '}
+                  <strong>{formatSldhNumber(Math.max(0, Math.round(xlrrGap / cbtdCount)))} trđ/CBTD</strong> ·{' '}
+                  {targetXlrr > 0
+                    ? formatSldhNumber((xlrrCurrent / targetXlrr) * 100, 2, true)
+                    : '0,00%'}
+                </div>
+              </div>
+
+              {/* 07. CLTC sau TLDP */}
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+                <div className="text-neutral-500">07. CLTC sau TLDP &amp; Hệ số lương</div>
+                <div className="text-base font-bold font-mono text-[#0E7C47] tabular-nums">
+                  {tcGap >= 0 ? `+${formatSldhNumber(tcGap)}` : formatSldhNumber(tcGap)} trđ
+                </div>
+                <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
+                  {formatSldhNumber(Math.max(0, tcPerDay))} trđ/ngày · Hệ số lương:{' '}
+                  <strong>{projectedSalaryCoeff.toFixed(2)}</strong>
+                </div>
+              </div>
+
+              {/* 08. Số liệu khách hàng */}
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+                <div className="text-neutral-500">08. Khách hàng cần phát triển thêm</div>
+                <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
+                  TG: {khtgGap >= 0 ? `+${formatSldhNumber(khtgGap)}` : formatSldhNumber(khtgGap)} · TV:{' '}
+                  {khtvGap >= 0 ? `+${formatSldhNumber(khtvGap)}` : formatSldhNumber(khtvGap)}
+                </div>
+                <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
+                  <strong>{formatSldhNumber(Math.max(0, Math.round(khtgGap / staffCount)))} KH TG/CBNV</strong> ·{' '}
+                  <strong>{formatSldhNumber(Math.max(0, Math.round(khtvGap / cbtdCount)))} KH TV/CBTD</strong>
                 </div>
               </div>
             </div>
 
             <div className="p-3 bg-white border border-neutral-200 rounded-lg text-xs text-neutral-600 leading-relaxed">
               <strong>Định hướng giao khoán chỉ tiêu:</strong> Với quy mô nhân sự{' '}
-              <strong>11 lao động</strong> và <strong>04 CBTD</strong>,
-              mỗi CBTD chỉ cần giải ngân ròng thêm{' '}
+              <strong>{staffCount} lao động</strong> và <strong>{String(cbtdCount).padStart(2, '0')} CBTD</strong>,
+              mỗi CBTD cần giải ngân ròng thêm{' '}
               <strong className="font-mono text-[#0E7C47]">
-                {formatSldhNumber(Math.max(0, Math.round(dnGap / 4)))} triệu đồng
+                {formatSldhNumber(Math.max(0, Math.round(dnGap / cbtdCount)))} triệu đồng
               </strong>{' '}
               và mỗi CBNV vận động thêm{' '}
               <strong className="font-mono text-[#A61C3C]">
-                {formatSldhNumber(Math.max(0, Math.round(nvGap / 11)))} triệu đồng
+                {formatSldhNumber(Math.max(0, Math.round(nvGap / staffCount)))} triệu đồng
               </strong>{' '}
-              tiền gửi để Chi nhánh hoàn thành toàn diện 100% kế hoạch năm 2026.
+              tiền gửi để Chi nhánh hoàn thành toàn diện 8/8 chỉ tiêu kế hoạch năm 2026.
             </div>
           </div>
         </div>
@@ -1139,7 +1522,6 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
 
                 <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between gap-3 shrink-0">
                   <div className="flex flex-col items-start lg:items-end gap-2">
-                    <span className="text-[11px] text-neutral-400">Trạng thái</span>
                     <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg">
                       {(
                         ['Đang triển khai', 'Đạt tiến độ', 'Cần đôn đốc'] as KhanhSonDirective['status'][]
@@ -1178,14 +1560,15 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                     )}
                   </div>
 
-                  {/* Bottom-right action: Điều chỉnh định hướng */}
+                  {/* Bottom-right action: Sửa */}
                   <button
                     type="button"
                     onClick={() => startEditDirective(dir)}
+                    title="Sửa định hướng"
                     className="mt-auto px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 hover:border-[#A61C3C] hover:text-[#A61C3C] rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>Điều chỉnh định hướng</span>
+                    <span>Sửa</span>
                   </button>
                 </div>
               </div>

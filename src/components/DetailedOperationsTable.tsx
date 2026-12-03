@@ -288,7 +288,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                 <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-bold text-neutral-700 shadow-2xs">
                   <th className="py-3 px-3 border-r border-neutral-200 w-20 text-center">TT</th>
                   <th className="py-3 px-4 border-r border-neutral-200 min-w-[290px]">
-                    Chỉ Tiêu
+                    Chỉ tiêu
                   </th>
                   <th className="py-3 px-4 text-right border-r border-neutral-200 bg-[#A61C3C]/10 text-[#A61C3C] w-40">
                     Số liệu thực hiện
