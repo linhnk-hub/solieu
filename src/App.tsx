@@ -6,6 +6,7 @@ import {
   DailySldhSnapshot,
   exportTwoSheetSldhWorkbook,
   getInitialSnapshots,
+  parseDailySldhExcelBuffer,
   ReportingPeriodMode,
   TomTatRow,
 } from './utils/sldhParserAndAggregator';
@@ -323,7 +324,8 @@ export default function App() {
   const commitIncomingBatch = async (
     incomingSnapshots: DailySldhSnapshot[],
     cfg: DriveSyncConfig,
-    duplicateIdsToReplace: string[] = []
+    duplicateIdsToReplace: string[] = [],
+    updateDriveMeta = true
   ): Promise<void> => {
     if (incomingSnapshots.length === 0) return;
 
@@ -334,18 +336,21 @@ export default function App() {
     });
     const newestSnapshot = sortedIncoming[0];
 
-    const now = new Date();
-    const updatedCfg: DriveSyncConfig = {
-      ...cfg,
-      lastSyncAt: `${now.toLocaleDateString('vi-VN')} ${now.toTimeString().slice(0, 8)}`,
-      lastSyncedFileName:
-        sortedIncoming.length > 1
-          ? `${sortedIncoming.length} file (${newestSnapshot.fileName})`
-          : newestSnapshot.fileName,
-    };
-    saveDriveSyncConfig(updatedCfg);
-    setDriveConfigPendingSync(true);
-    setDriveSyncConfig(updatedCfg);
+    let updatedCfg = cfg;
+    if (updateDriveMeta) {
+      const now = new Date();
+      updatedCfg = {
+        ...cfg,
+        lastSyncAt: `${now.toLocaleDateString('vi-VN')} ${now.toTimeString().slice(0, 8)}`,
+        lastSyncedFileName:
+          sortedIncoming.length > 1
+            ? `${sortedIncoming.length} file (${newestSnapshot.fileName})`
+            : newestSnapshot.fileName,
+      };
+      saveDriveSyncConfig(updatedCfg);
+      setDriveConfigPendingSync(true);
+      setDriveSyncConfig(updatedCfg);
+    }
     setActiveSnapshotId(newestSnapshot.id);
 
     const incomingIdSet = new Set(sortedIncoming.map((s) => s.id));
@@ -383,15 +388,102 @@ export default function App() {
         }
         await saveWorkspaceSettingsPatch(
           firebaseUser.uid,
-          { activeSnapshotId: newestSnapshot.id, driveSyncConfig: updatedCfg },
+          updateDriveMeta
+            ? { activeSnapshotId: newestSnapshot.id, driveSyncConfig: updatedCfg }
+            : { activeSnapshotId: newestSnapshot.id },
           getFallbackSettingsDoc()
         );
-        setDriveConfigPendingSync(false);
+        if (updateDriveMeta) {
+          setDriveConfigPendingSync(false);
+        }
         setCloudWarning(null);
       } catch (err) {
         setCloudWarning(formatFirestoreWarning(err));
       }
     }
+  };
+
+  const processIncomingSnapshots = async (
+    fetchedSnapshots: DailySldhSnapshot[],
+    cfg: DriveSyncConfig,
+    source: 'manual' | 'auto',
+    isLegacySingleFile: boolean,
+    skippedFiles: string[],
+    updateDriveMeta: boolean
+  ): Promise<SyncDriveResult> => {
+    const sortedFetched = [...fetchedSnapshots].sort((a, b) => {
+      const ta = parseVnDate(a.reportDate)?.getTime() || 0;
+      const tb = parseVnDate(b.reportDate)?.getTime() || 0;
+      return tb - ta;
+    });
+
+    const deletedIds = loadDeletedSnapshotIds();
+    const workingSnapshots = [...snapshotsRef.current];
+    const cleanToApply: DailySldhSnapshot[] = [];
+    const flaggedItems: IncomingFlaggedItem[] = [];
+
+    for (const snap of sortedFetched) {
+      if (source === 'auto' && deletedIds.has(snap.id)) {
+        continue;
+      }
+
+      const normalizedIncomingDate = normalizeVnDate(snap.reportDate);
+      const duplicateMatches = workingSnapshots.filter(
+        (s) => normalizeVnDate(s.reportDate) === normalizedIncomingDate
+      );
+      const isDuplicateDate = duplicateMatches.length > 0;
+      const dayInfo = getDayOfWeekInfo(snap.reportDate);
+      const isWeekend = dayInfo.isWeekend;
+
+      const isSameAlreadySyncedFile = duplicateMatches.some(
+        (s) => s.id === snap.id || s.fileName === snap.fileName
+      );
+
+      if (source === 'auto' && !isWeekend && isSameAlreadySyncedFile) {
+        continue;
+      }
+
+      if (isDuplicateDate || isWeekend) {
+        const duplicateIdsToReplace = duplicateMatches
+          .map((d) => d.id)
+          .filter((id) => id !== snap.id);
+        flaggedItems.push({
+          snapshot: snap,
+          isDuplicateDate,
+          duplicateFiles: duplicateMatches.map((d) => d.fileName),
+          isWeekend,
+          dayLabel: dayInfo.dayLabel,
+          duplicateIdsToReplace,
+        });
+      } else {
+        cleanToApply.push(snap);
+        workingSnapshots.push(snap);
+      }
+    }
+
+    if (cleanToApply.length > 0) {
+      await commitIncomingBatch(cleanToApply, cfg, [], updateDriveMeta);
+    }
+
+    if (flaggedItems.length > 0) {
+      pendingCommitContextRef.current = {
+        items: flaggedItems,
+        config: cfg,
+      };
+      setPendingConfirmation({
+        items: flaggedItems,
+        isSaving: false,
+      });
+    }
+
+    return {
+      totalFetched: sortedFetched.length,
+      appliedCount: cleanToApply.length,
+      appliedSnapshots: cleanToApply,
+      flaggedCount: flaggedItems.length,
+      isLegacySingleFile,
+      skippedFiles,
+    };
   };
 
   const handleSyncFromDrive = async (
@@ -411,82 +503,57 @@ export default function App() {
         cfg.driveFolderPath
       );
 
-      const sortedFetched = [...fetchedSnapshots].sort((a, b) => {
-        const ta = parseVnDate(a.reportDate)?.getTime() || 0;
-        const tb = parseVnDate(b.reportDate)?.getTime() || 0;
-        return tb - ta;
-      });
-
-      const deletedIds = loadDeletedSnapshotIds();
-      const workingSnapshots = [...snapshotsRef.current];
-      const cleanToApply: DailySldhSnapshot[] = [];
-      const flaggedItems: IncomingFlaggedItem[] = [];
-
-      for (const snap of sortedFetched) {
-        if (source === 'auto' && deletedIds.has(snap.id)) {
-          continue;
-        }
-
-        const normalizedIncomingDate = normalizeVnDate(snap.reportDate);
-        const duplicateMatches = workingSnapshots.filter(
-          (s) => normalizeVnDate(s.reportDate) === normalizedIncomingDate
-        );
-        const isDuplicateDate = duplicateMatches.length > 0;
-        const dayInfo = getDayOfWeekInfo(snap.reportDate);
-        const isWeekend = dayInfo.isWeekend;
-
-        const isSameAlreadySyncedFile = duplicateMatches.some(
-          (s) => s.id === snap.id || s.fileName === snap.fileName
-        );
-
-        if (source === 'auto' && !isWeekend && isSameAlreadySyncedFile) {
-          continue;
-        }
-
-        if (isDuplicateDate || isWeekend) {
-          const duplicateIdsToReplace = duplicateMatches
-            .map((d) => d.id)
-            .filter((id) => id !== snap.id);
-          flaggedItems.push({
-            snapshot: snap,
-            isDuplicateDate,
-            duplicateFiles: duplicateMatches.map((d) => d.fileName),
-            isWeekend,
-            dayLabel: dayInfo.dayLabel,
-            duplicateIdsToReplace,
-          });
-        } else {
-          cleanToApply.push(snap);
-          workingSnapshots.push(snap);
-        }
-      }
-
-      if (cleanToApply.length > 0) {
-        await commitIncomingBatch(cleanToApply, cfg, []);
-      }
-
-      if (flaggedItems.length > 0) {
-        pendingCommitContextRef.current = {
-          items: flaggedItems,
-          config: cfg,
-        };
-        setPendingConfirmation({
-          items: flaggedItems,
-          isSaving: false,
-        });
-      }
-
-      return {
-        totalFetched: sortedFetched.length,
-        appliedCount: cleanToApply.length,
-        appliedSnapshots: cleanToApply,
-        flaggedCount: flaggedItems.length,
+      return await processIncomingSnapshots(
+        fetchedSnapshots,
+        cfg,
+        source,
         isLegacySingleFile,
         skippedFiles,
-      };
+        true
+      );
     } finally {
       setIsAutoSyncingDrive(false);
     }
+  };
+
+  const handleImportLocalFiles = async (files: File[]): Promise<SyncDriveResult> => {
+    const parsedSnapshots: DailySldhSnapshot[] = [];
+    const skippedFiles: string[] = [];
+
+    for (let idx = 0; idx < files.length; idx++) {
+      const file = files[idx];
+      try {
+        const buffer = await file.arrayBuffer();
+        const parsed = parseDailySldhExcelBuffer(buffer, file.name);
+        const normalizedKey = file.name
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 80);
+        parsedSnapshots.push({
+          ...parsed,
+          id: `sldh-upload-${normalizedKey || `${Date.now()}-${idx}`}`,
+          sourcePath: `Tải lên / ${file.name}`,
+        });
+      } catch {
+        skippedFiles.push(file.name);
+      }
+    }
+
+    if (parsedSnapshots.length === 0) {
+      throw new Error('Không đọc được file Excel nào trong danh sách đã chọn.');
+    }
+
+    return await processIncomingSnapshots(
+      parsedSnapshots,
+      driveSyncConfig,
+      'manual',
+      false,
+      skippedFiles,
+      false
+    );
   };
 
   const handleConfirmPendingIncoming = async (selectedIds: string[]) => {
@@ -951,6 +1018,7 @@ export default function App() {
             onDeleteSnapshot={handleDeleteSnapshot}
             onUpdateDriveSyncConfig={handleUpdateDriveSyncConfig}
             onSyncFromDrive={handleSyncFromDrive}
+            onImportLocalFiles={handleImportLocalFiles}
           />
         )}
       </main>

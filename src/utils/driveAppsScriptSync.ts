@@ -197,14 +197,14 @@ export const loadCachedDriveSnapshots = (): DailySldhSnapshot[] => {
 };
 
 export const saveCachedDriveSnapshots = (allSnapshots: DailySldhSnapshot[]): void => {
-  const driveOnly = allSnapshots
-    .filter((snap) => snap.id.startsWith('sldh-drive-'))
+  const cachedOnly = allSnapshots
+    .filter((snap) => snap.id.startsWith('sldh-drive-') || snap.id.startsWith('sldh-upload-'))
     .slice(0, MAX_CACHED_DRIVE_SNAPSHOTS);
-  for (let limit = driveOnly.length; limit >= 0; limit--) {
+  for (let limit = cachedOnly.length; limit >= 0; limit--) {
     try {
       localStorage.setItem(
         DRIVE_SNAPSHOTS_CACHE_KEY,
-        JSON.stringify(driveOnly.slice(0, limit))
+        JSON.stringify(cachedOnly.slice(0, limit))
       );
       return;
     } catch {
@@ -234,6 +234,8 @@ const base64ToArrayBuffer = (base64Input: string): ArrayBuffer => {
 
 const buildDriveSnapshotId = (fileName: string): string => {
   const normalizedKey = fileName
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
@@ -311,6 +313,7 @@ export const fetchAllSldhFromAppsScript = async (
   const listUrl = new URL(trimmedUrl);
   listUrl.searchParams.set('mode', 'all');
   listUrl.searchParams.set('folder', folderName);
+  listUrl.searchParams.set('_ts', String(Date.now()));
   if (trimmedToken) {
     listUrl.searchParams.set('token', trimmedToken);
   }
@@ -352,6 +355,7 @@ export const fetchAllSldhFromAppsScript = async (
             fileUrl.searchParams.set('mode', 'file');
             fileUrl.searchParams.set('fileId', remoteFileId);
             fileUrl.searchParams.set('folder', folderName);
+            fileUrl.searchParams.set('_ts', String(Date.now()));
             if (trimmedToken) {
               fileUrl.searchParams.set('token', trimmedToken);
             }

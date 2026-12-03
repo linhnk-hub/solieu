@@ -1,6 +1,9 @@
 // Google Apps Script Web App cho thư mục SOLIEU trên Google Drive
-// Triển khai: Deploy -> New deployment (hoặc Manage deployments -> Edit) -> Web app
-// Execute as: Me | Who has access: Anyone (Bất kỳ ai)
+// Lưu ý quan trọng khi cập nhật:
+// Sau khi dán code và bấm Lưu (Ctrl+S), bắt buộc phải vào:
+// Deploy (Triển khai) -> Manage deployments (Quản lý các bản triển khai)
+// -> Bấm biểu tượng cây bút (Edit) -> Version: chọn "New version" (Phiên bản mới) -> Deploy!
+// (Nếu chỉ bấm Lưu mà không chọn New version, link /exec cũ vẫn chạy code cũ chỉ trả về 1 file).
 
 const API_TOKEN = 'NHAP_MA_KICH_HOAT_CUA_BAN'; // Trùng với "Mã kích hoạt đồng bộ" trên web
 const DEFAULT_FOLDER_NAME = 'solieu';
@@ -11,21 +14,39 @@ function jsonResponse(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function findTargetFolder(folderName) {
-  const targetLower = String(folderName || DEFAULT_FOLDER_NAME).trim().toLowerCase();
-  const folders = DriveApp.getFolders();
-  while (folders.hasNext()) {
-    const f = folders.next();
-    if (f.getName().trim().toLowerCase() === targetLower) {
-      return f;
-    }
-  }
-  return null;
-}
-
 function isSupportedSpreadsheetFile(fileName) {
   const lower = String(fileName || '').toLowerCase();
   return lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv');
+}
+
+function countSupportedFiles(folder) {
+  let count = 0;
+  const it = folder.getFiles();
+  while (it.hasNext()) {
+    if (isSupportedSpreadsheetFile(it.next().getName())) {
+      count++;
+    }
+  }
+  return count;
+}
+
+function findTargetFolder(folderName) {
+  const targetLower = String(folderName || DEFAULT_FOLDER_NAME).trim().toLowerCase();
+  const folders = DriveApp.getFolders();
+  let bestFolder = null;
+  let bestCount = -1;
+
+  while (folders.hasNext()) {
+    const f = folders.next();
+    if (f.getName().trim().toLowerCase() === targetLower) {
+      const cnt = countSupportedFiles(f);
+      if (cnt > bestCount) {
+        bestCount = cnt;
+        bestFolder = f;
+      }
+    }
+  }
+  return bestFolder;
 }
 
 function doGet(e) {

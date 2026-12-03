@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -9,6 +9,7 @@ import {
   KeyRound,
   Link2,
   RefreshCw,
+  Upload,
 } from 'lucide-react';
 import { DailySldhSnapshot } from '../utils/sldhParserAndAggregator';
 import { DriveSyncConfig } from '../utils/driveAppsScriptSync';
@@ -41,6 +42,7 @@ interface SolieuSyncCenterProps {
     overrideConfig?: DriveSyncConfig,
     source?: 'manual' | 'auto'
   ) => Promise<SyncDriveResult>;
+  onImportLocalFiles: (files: File[]) => Promise<SyncDriveResult>;
 }
 
 export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
@@ -52,6 +54,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   onDeleteSnapshot,
   onUpdateDriveSyncConfig,
   onSyncFromDrive,
+  onImportLocalFiles,
 }) => {
   const [scriptUrl, setScriptUrl] = useState<string>(driveSyncConfig.scriptUrl);
   const [apiToken, setApiToken] = useState<string>(driveSyncConfig.apiToken);
@@ -59,6 +62,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [isUploadingFiles, setIsUploadingFiles] = useState<boolean>(false);
   const [isSavingConfig, setIsSavingConfig] = useState<boolean>(false);
   const [localTime, setLocalTime] = useState<string>(driveSyncConfig.autoSyncTime);
   const [localPath, setLocalPath] = useState<string>(driveSyncConfig.driveFolderPath);
@@ -66,6 +70,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   const [archivePage, setArchivePage] = useState<number>(1);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setScriptUrl(driveSyncConfig.scriptUrl);
@@ -75,7 +80,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     setLocalAuto(driveSyncConfig.autoSyncEnabled);
   }, [driveSyncConfig]);
 
-  const busy = isSyncing || isAutoSyncingDrive || isSavingConfig;
+  const busy = isSyncing || isAutoSyncingDrive || isSavingConfig || isUploadingFiles;
 
   const buildCurrentFormConfig = (): DriveSyncConfig => ({
     ...driveSyncConfig,
@@ -166,6 +171,39 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     }
   };
 
+  const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    e.target.value = '';
+
+    setSyncError(null);
+    setSyncMessage(null);
+    setIsUploadingFiles(true);
+    try {
+      const res = await onImportLocalFiles(files);
+      const parts: string[] = [];
+      if (res.appliedCount > 0) {
+        parts.push(`Đã load và nạp thành công ${res.appliedCount}/${res.totalFetched} file Excel.`);
+      }
+      if (res.flaggedCount > 0) {
+        parts.push(
+          `${res.flaggedCount} file bị trùng ngày hoặc rơi vào Thứ 7/CN đang chờ xác nhận.`
+        );
+      }
+      if (res.skippedFiles.length > 0) {
+        parts.push(`Bỏ qua ${res.skippedFiles.length} file lỗi (${res.skippedFiles.join(', ')}).`);
+      }
+      setSyncMessage(parts.join(' ') || 'Đã kiểm tra danh sách file đã chọn.');
+    } catch (err: unknown) {
+      setSyncError(
+        err instanceof Error ? err.message : 'Không thể đọc file Excel đã chọn. Vui lòng thử lại.'
+      );
+    } finally {
+      setIsUploadingFiles(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(snapshots.length / ARCHIVE_PAGE_SIZE));
   const safePage = Math.min(archivePage, totalPages);
   const pageSnapshots = snapshots.slice(
@@ -180,6 +218,26 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
       <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-5">
           <h2 className="text-xl font-bold text-neutral-900">Quản lý dữ liệu</h2>
+
+          <div className="flex items-center gap-2.5">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept=".xlsx,.xls,.csv"
+              onChange={(e) => void handleFilesSelected(e)}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] disabled:opacity-60 rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>{isUploadingFiles ? 'Đang load file...' : 'Load file'}</span>
+            </button>
+          </div>
         </div>
 
         {syncMessage && (
