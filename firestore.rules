@@ -181,7 +181,7 @@ service cloud.firestore {
     }
 
     match /snapshots/{snapshotId} {
-      allow get: if isAuthorizedAdmin() && isValidId(snapshotId) && isOwner(existing());
+      allow get: if isAuthorizedAdmin() && isValidId(snapshotId) && (resource == null || isOwner(existing()));
       allow list: if isAuthorizedAdmin() && isOwner(existing());
       allow create: if isAuthorizedAdmin() &&
         isValidId(snapshotId) &&
@@ -207,7 +207,7 @@ service cloud.firestore {
     }
 
     match /workspace_settings/{settingId} {
-      allow get: if isAuthorizedAdmin() && isValidId(settingId) && isOwner(existing());
+      allow get: if isAuthorizedAdmin() && isValidId(settingId) && (resource == null || isOwner(existing()));
       allow list: if isAuthorizedAdmin() && isOwner(existing());
       allow create: if isAuthorizedAdmin() &&
         isValidId(settingId) &&
@@ -234,7 +234,7 @@ service cloud.firestore {
     }
 
     match /directives/{directiveId} {
-      allow get: if isAuthorizedAdmin() && isValidId(directiveId) && isOwner(existing());
+      allow get: if isAuthorizedAdmin() && isValidId(directiveId) && (resource == null || isOwner(existing()));
       allow list: if isAuthorizedAdmin() && isOwner(existing());
       allow create: if isAuthorizedAdmin() &&
         isValidId(directiveId) &&
