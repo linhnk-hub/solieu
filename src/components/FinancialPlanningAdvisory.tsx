@@ -188,6 +188,90 @@ const CalendarDateInput: React.FC<CalendarDateInputProps> = ({ value, onChange }
   );
 };
 
+interface FormattedNumberInputProps {
+  value: number;
+  onChange: (nextVal: number) => void;
+  decimals?: number;
+  ariaLabel?: string;
+  className?: string;
+}
+
+const formatViNumberInput = (val: number, decimals: number): string => {
+  if (!Number.isFinite(val)) return '0';
+  return val.toLocaleString('vi-VN', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+};
+
+const parseViNumberInput = (raw: string, decimals: number): number => {
+  const trimmed = raw.trim().replace(/\s+/g, '');
+  if (!trimmed) return 0;
+
+  if (decimals > 0) {
+    if (trimmed.includes(',')) {
+      const normalized = trimmed.replace(/\./g, '').replace(',', '.');
+      const n = Number(normalized);
+      return Number.isFinite(n) ? Number(n.toFixed(decimals)) : 0;
+    }
+    // Allow user typing e.g. "0.3" or "0.30" when decimal input
+    const singleDotMatch = trimmed.match(/^-?\d*\.\d{1,2}$/);
+    if (singleDotMatch) {
+      const n = Number(trimmed);
+      return Number.isFinite(n) ? Number(n.toFixed(decimals)) : 0;
+    }
+    const n = Number(trimmed.replace(/\./g, ''));
+    return Number.isFinite(n) ? Number(n.toFixed(decimals)) : 0;
+  }
+
+  const normalized = trimmed.replace(/\./g, '').replace(',', '.');
+  const n = Number(normalized);
+  return Number.isFinite(n) ? Math.round(n) : 0;
+};
+
+const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
+  value,
+  onChange,
+  decimals = 0,
+  ariaLabel,
+  className = '',
+}) => {
+  const [isFocused, setIsFocused] = useState(false);
+  const [text, setText] = useState<string>(() => formatViNumberInput(value, decimals));
+
+  useEffect(() => {
+    if (!isFocused) {
+      setText(formatViNumberInput(value, decimals));
+    }
+  }, [value, decimals, isFocused]);
+
+  return (
+    <input
+      type="text"
+      inputMode={decimals > 0 ? 'decimal' : 'numeric'}
+      aria-label={ariaLabel}
+      value={text}
+      onFocus={() => {
+        setIsFocused(true);
+        setText(formatViNumberInput(value, decimals));
+      }}
+      onChange={(e) => {
+        const nextText = e.target.value;
+        setText(nextText);
+        const parsed = parseViNumberInput(nextText, decimals);
+        onChange(parsed);
+      }}
+      onBlur={() => {
+        setIsFocused(false);
+        const parsed = parseViNumberInput(text, decimals);
+        onChange(parsed);
+        setText(formatViNumberInput(parsed, decimals));
+      }}
+      className={className}
+    />
+  );
+};
+
 export const INITIAL_KHANHSON_DIRECTIVES: KhanhSonDirective[] = [
   {
     id: 'ks-dir-1',
@@ -743,7 +827,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             <div className="text-lg font-bold font-mono text-[#DC2626] tabular-nums">
               -28.324 triệu đ
             </div>
-            <p className="text-neutral-600 leading-relaxed">
+            <p className="text-neutral-600 leading-relaxed text-justify">
               Thực hiện ĐCVNB VNĐ đạt <strong>409.176 trđ</strong> / Hạn mức giao{' '}
               <strong>437.500 trđ</strong> (Số ngày vi phạm liên tiếp: 0 ngày).
             </p>
@@ -757,7 +841,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             <div className="text-lg font-bold font-mono text-[#D97706] tabular-nums">
               +3.524 triệu đ
             </div>
-            <p className="text-neutral-600 leading-relaxed">
+            <p className="text-neutral-600 leading-relaxed text-justify">
               Dư nợ BĐS KHCN hiện tại <strong>6.524 trđ</strong> so với KH Quý{' '}
               <strong>3.000 trđ</strong> (Sửa chữa nhà: 4.047 trđ · Mua nhà đất: 2.477 trđ).
             </p>
@@ -771,7 +855,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             <div className="text-lg font-bold font-mono text-[#0E7C47] tabular-nums">
               0 triệu đ
             </div>
-            <p className="text-neutral-600 leading-relaxed">
+            <p className="text-neutral-600 leading-relaxed text-justify">
               Không phát sinh nợ nhóm 2 hoặc nợ xấu tăng mới từ 500 triệu đồng trở lên trong kỳ báo cáo.
             </p>
           </div>
@@ -784,7 +868,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             <div className="text-lg font-bold font-mono text-[#0E7C47] tabular-nums">
               31,72%
             </div>
-            <p className="text-neutral-600 leading-relaxed">
+            <p className="text-neutral-600 leading-relaxed text-justify">
               VHĐ không kỳ hạn đạt <strong>193.111 trđ</strong> (cao gấp đôi bình quân Toàn Tỉnh
               16,84%), giúp tối ưu chi phí vốn.
             </p>
@@ -825,148 +909,146 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Inputs: All 8 Indicators */}
-          <div className="lg:col-span-6 flex flex-col justify-between gap-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="lg:col-span-6 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-5 flex flex-col justify-between space-y-4 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
               {/* 01. Nguồn vốn */}
-              <div>
-                <label className="block font-medium text-neutral-700 mb-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+                <label className="block font-medium text-neutral-700">
                   01. Mục tiêu Nguồn vốn (Triệu đ)
                 </label>
-                <input
-                  type="number"
+                <FormattedNumberInput
                   value={targetNv}
-                  onChange={(e) => setTargetNv(Number(e.target.value) || 0)}
-                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                  onChange={setTargetNv}
+                  ariaLabel="01. Mục tiêu Nguồn vốn"
+                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                 />
-                <span className="text-[11px] text-neutral-400 font-mono">
+                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
                   Hiện tại: {formatSldhNumber(nvCurrent)} · KH Năm: {formatSldhNumber(nvPlanYear)}
                 </span>
               </div>
 
               {/* 02. Dư nợ */}
-              <div>
-                <label className="block font-medium text-neutral-700 mb-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+                <label className="block font-medium text-neutral-700">
                   02. Mục tiêu Dư nợ (Triệu đ)
                 </label>
-                <input
-                  type="number"
+                <FormattedNumberInput
                   value={targetDn}
-                  onChange={(e) => setTargetDn(Number(e.target.value) || 0)}
-                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                  onChange={setTargetDn}
+                  ariaLabel="02. Mục tiêu Dư nợ"
+                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                 />
-                <span className="text-[11px] text-neutral-400 font-mono">
+                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
                   Hiện tại: {formatSldhNumber(dnCurrent)} · KH Năm: {formatSldhNumber(dnPlanYear)}
                 </span>
               </div>
 
               {/* 03. Tỷ lệ nợ xấu */}
-              <div>
-                <label className="block font-medium text-neutral-700 mb-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+                <label className="block font-medium text-neutral-700">
                   03. Trần Tỷ lệ nợ xấu (%)
                 </label>
-                <input
-                  type="number"
-                  step="0.01"
+                <FormattedNumberInput
                   value={targetNxl}
-                  onChange={(e) => setTargetNxl(Number(e.target.value) || 0)}
-                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                  onChange={setTargetNxl}
+                  decimals={2}
+                  ariaLabel="03. Trần Tỷ lệ nợ xấu"
+                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                 />
-                <span className="text-[11px] text-neutral-400 font-mono">
+                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
                   Hiện tại: {formatSldhNumber(nxlCurrent, 2, true)} · KH Năm: ≤ {formatSldhNumber(nxlPlanYear, 2, true)}
                 </span>
               </div>
 
               {/* 04. Thu dịch vụ */}
-              <div>
-                <label className="block font-medium text-neutral-700 mb-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+                <label className="block font-medium text-neutral-700">
                   04. Mục tiêu Thu dịch vụ (Triệu đ)
                 </label>
-                <input
-                  type="number"
+                <FormattedNumberInput
                   value={targetDv}
-                  onChange={(e) => setTargetDv(Number(e.target.value) || 0)}
-                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                  onChange={setTargetDv}
+                  ariaLabel="04. Mục tiêu Thu dịch vụ"
+                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                 />
-                <span className="text-[11px] text-neutral-400 font-mono">
+                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
                   Hiện tại: {formatSldhNumber(dvCurrent)} · KH Năm: {formatSldhNumber(dvPlanYear)}
                 </span>
               </div>
 
               {/* 05. Trích lập dự phòng */}
-              <div>
-                <label className="block font-medium text-neutral-700 mb-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+                <label className="block font-medium text-neutral-700">
                   05. Mục tiêu Trích lập dự phòng (Triệu đ)
                 </label>
-                <input
-                  type="number"
+                <FormattedNumberInput
                   value={targetDprr}
-                  onChange={(e) => setTargetDprr(Number(e.target.value) || 0)}
-                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                  onChange={setTargetDprr}
+                  ariaLabel="05. Mục tiêu Trích lập dự phòng"
+                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                 />
-                <span className="text-[11px] text-neutral-400 font-mono">
+                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
                   Hiện tại: {formatSldhNumber(dprrCurrent)} · KH Năm: {formatSldhNumber(dprrPlanYear)}
                 </span>
               </div>
 
               {/* 06. Thu nợ XLRR */}
-              <div>
-                <label className="block font-medium text-neutral-700 mb-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+                <label className="block font-medium text-neutral-700">
                   06. Mục tiêu Thu nợ XLRR (Triệu đ)
                 </label>
-                <input
-                  type="number"
+                <FormattedNumberInput
                   value={targetXlrr}
-                  onChange={(e) => setTargetXlrr(Number(e.target.value) || 0)}
-                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                  onChange={setTargetXlrr}
+                  ariaLabel="06. Mục tiêu Thu nợ XLRR"
+                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                 />
-                <span className="text-[11px] text-neutral-400 font-mono">
+                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
                   Hiện tại: {formatSldhNumber(xlrrCurrent)} · KH Năm: {formatSldhNumber(xlrrPlanYear)}
                 </span>
               </div>
 
               {/* 07. CLTC sau TLDP */}
-              <div>
-                <label className="block font-medium text-neutral-700 mb-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+                <label className="block font-medium text-neutral-700">
                   07. Mục tiêu Tài chính sau TLDP (Triệu đ)
                 </label>
-                <input
-                  type="number"
+                <FormattedNumberInput
                   value={targetTc}
-                  onChange={(e) => setTargetTc(Number(e.target.value) || 0)}
-                  className="w-full px-3 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                  onChange={setTargetTc}
+                  ariaLabel="07. Mục tiêu Tài chính sau TLDP"
+                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                 />
-                <span className="text-[11px] text-neutral-400 font-mono">
+                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
                   Hiện tại: {formatSldhNumber(tcCurrent)} · KH Năm: {formatSldhNumber(tcPlanYear)}
                 </span>
               </div>
 
               {/* 08. Số liệu khách hàng */}
-              <div>
-                <label className="block font-medium text-neutral-700 mb-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+                <label className="block font-medium text-neutral-700">
                   08. Mục tiêu Khách hàng (TG / TV)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <input
-                      type="number"
-                      aria-label="Mục tiêu KH tiền gửi"
+                    <FormattedNumberInput
                       value={targetKhtg}
-                      onChange={(e) => setTargetKhtg(Number(e.target.value) || 0)}
-                      className="w-full px-2.5 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                      onChange={setTargetKhtg}
+                      ariaLabel="Mục tiêu KH tiền gửi"
+                      className="w-full px-2.5 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                     />
-                    <span className="block text-[10px] text-neutral-400 font-mono mt-0.5">
+                    <span className="block text-[10px] text-neutral-500 font-mono tabular-nums mt-0.5">
                       TG: {formatSldhNumber(khtgCurrent)}/{formatSldhNumber(khtgPlanYear)}
                     </span>
                   </div>
                   <div>
-                    <input
-                      type="number"
-                      aria-label="Mục tiêu KH tiền vay"
+                    <FormattedNumberInput
                       value={targetKhtv}
-                      onChange={(e) => setTargetKhtv(Number(e.target.value) || 0)}
-                      className="w-full px-2.5 py-2 font-mono bg-[#F8F9FA] border border-neutral-300 rounded-lg"
+                      onChange={setTargetKhtv}
+                      ariaLabel="Mục tiêu KH tiền vay"
+                      className="w-full px-2.5 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                     />
-                    <span className="block text-[10px] text-neutral-400 font-mono mt-0.5">
+                    <span className="block text-[10px] text-neutral-500 font-mono tabular-nums mt-0.5">
                       TV: {formatSldhNumber(khtvCurrent)}/{formatSldhNumber(khtvPlanYear)}
                     </span>
                   </div>
@@ -974,10 +1056,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-neutral-200">
-              <label className="block font-medium text-neutral-700 mb-1">
-                Số ngày làm việc còn lại để hoàn thành mục tiêu: <strong>{workDaysLeft} ngày</strong>
-              </label>
+            <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-2">
+              <div className="flex items-center justify-between text-neutral-700">
+                <span className="font-medium">Số ngày làm việc còn lại để hoàn thành mục tiêu:</span>
+                <strong className="font-mono text-[#A61C3C] tabular-nums">{workDaysLeft} ngày</strong>
+              </div>
               <input
                 type="range"
                 min={5}
@@ -991,9 +1074,9 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
 
           {/* Right Computed Quotas: All 8 Indicators */}
           <div className="lg:col-span-6 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-5 flex flex-col justify-between space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs flex-1">
               {/* 01. Nguồn vốn */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">01. Nguồn vốn cần huy động thêm</div>
                 <div className="text-base font-bold font-mono text-[#A61C3C] tabular-nums">
                   {nvGap >= 0 ? `+${formatSldhNumber(nvGap)}` : formatSldhNumber(nvGap)} trđ
@@ -1005,7 +1088,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 02. Dư nợ */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">02. Dư nợ cần giải ngân thêm</div>
                 <div className="text-base font-bold font-mono text-[#0E7C47] tabular-nums">
                   {dnGap >= 0 ? `+${formatSldhNumber(dnGap)}` : formatSldhNumber(dnGap)} trđ
@@ -1017,7 +1100,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 03. Tỷ lệ nợ xấu */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">03. Kiểm soát tỷ lệ nợ xấu</div>
                 <div
                   className={`text-base font-bold font-mono tabular-nums ${
@@ -1035,19 +1118,19 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 04. Thu dịch vụ */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">04. Thu dịch vụ cần thu thêm</div>
                 <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   {dvGap >= 0 ? `+${formatSldhNumber(dvGap)}` : formatSldhNumber(dvGap)} trđ
                 </div>
                 <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
-                  {dvPerDay} trđ/ngày ·{' '}
+                  {formatSldhNumber(Math.max(0, dvPerDay), 1)} trđ/ngày ·{' '}
                   <strong>{formatSldhNumber(Math.max(0, Math.round(dvGap / staffCount)))} trđ/CBNV</strong>
                 </div>
               </div>
 
               {/* 05. Trích lập dự phòng */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">05. Trích lập dự phòng còn lại</div>
                 <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   {dprrGap >= 0 ? `+${formatSldhNumber(dprrGap)}` : formatSldhNumber(dprrGap)} trđ
@@ -1064,7 +1147,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 06. Thu nợ XLRR */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">06. Thu nợ XLRR so với mục tiêu</div>
                 <div
                   className={`text-base font-bold font-mono tabular-nums ${
@@ -1085,19 +1168,19 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 07. CLTC sau TLDP */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">07. CLTC sau TLDP &amp; Hệ số lương</div>
                 <div className="text-base font-bold font-mono text-[#0E7C47] tabular-nums">
                   {tcGap >= 0 ? `+${formatSldhNumber(tcGap)}` : formatSldhNumber(tcGap)} trđ
                 </div>
                 <div className="font-mono text-[11px] text-neutral-600 tabular-nums">
                   {formatSldhNumber(Math.max(0, tcPerDay))} trđ/ngày · Hệ số lương:{' '}
-                  <strong>{projectedSalaryCoeff.toFixed(2)}</strong>
+                  <strong>{projectedSalaryCoeff.toFixed(2).replace('.', ',')}</strong>
                 </div>
               </div>
 
               {/* 08. Số liệu khách hàng */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-1">
+              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">08. Khách hàng cần phát triển thêm</div>
                 <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   TG: {khtgGap >= 0 ? `+${formatSldhNumber(khtgGap)}` : formatSldhNumber(khtgGap)} · TV:{' '}
@@ -1110,7 +1193,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
             </div>
 
-            <div className="p-3 bg-white border border-neutral-200 rounded-lg text-xs text-neutral-600 leading-relaxed">
+            <div className="p-3.5 bg-white border border-neutral-200 rounded-lg text-xs text-neutral-600 leading-relaxed text-justify">
               <strong>Định hướng giao khoán chỉ tiêu:</strong> Với quy mô nhân sự{' '}
               <strong>{staffCount} lao động</strong> và <strong>{String(cbtdCount).padStart(2, '0')} CBTD</strong>,
               mỗi CBTD cần giải ngân ròng thêm{' '}
@@ -1132,9 +1215,9 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
         <div className="p-6 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Compass className="w-5 h-5 text-[#A61C3C]" />
-            <h3 className="text-base font-bold text-neutral-900">
+            <h2 className="text-lg font-bold text-neutral-900">
               03. Đề xuất định hướng &amp; giải pháp điều hành trọng tâm
-            </h3>
+            </h2>
           </div>
 
           <button
@@ -1502,20 +1585,24 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 text-xs">
                     <div className="space-y-1">
                       <div className="font-semibold text-neutral-700">Chẩn đoán từ file SLDH:</div>
-                      <p className="text-neutral-600 leading-relaxed">{dir.currentDiagnosis}</p>
+                      <p className="text-neutral-600 leading-relaxed text-justify">
+                        {dir.currentDiagnosis}
+                      </p>
                     </div>
                     <div className="space-y-1">
                       <div className="font-semibold text-[#0E7C47] flex items-center gap-1">
                         <TrendingUp className="w-3.5 h-3.5" />
                         <span>Mục tiêu định lượng:</span>
                       </div>
-                      <p className="text-neutral-800 font-medium leading-relaxed">
+                      <p className="text-neutral-800 font-medium leading-relaxed text-justify">
                         {dir.quantitativeTarget}
                       </p>
                     </div>
                     <div className="space-y-1">
                       <div className="font-semibold text-neutral-700">Giải pháp điều hành:</div>
-                      <p className="text-neutral-600 leading-relaxed">{dir.actionPlan}</p>
+                      <p className="text-neutral-600 leading-relaxed text-justify">
+                        {dir.actionPlan}
+                      </p>
                     </div>
                   </div>
                 </div>

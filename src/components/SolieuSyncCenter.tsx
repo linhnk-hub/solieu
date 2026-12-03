@@ -353,7 +353,9 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     <div className="space-y-6">
       <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-5">
-          <h2 className="text-xl font-bold text-neutral-900">Quản lý dữ liệu</h2>
+          <h2 className="text-lg sm:text-xl font-bold text-[#A61C3C] uppercase tabular-nums">
+            QUẢN LÝ DỮ LIỆU
+          </h2>
 
           <div className="flex items-center gap-2.5">
             <input
