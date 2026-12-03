@@ -189,16 +189,9 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             <div className="p-5 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3 bg-[#F8F9FA]">
               <div className="flex items-center gap-2.5">
                 <FolderSync className="w-5 h-5 text-[#A61C3C] shrink-0" />
-                <div>
-                  <h3 className="text-sm font-bold text-neutral-900">
-                    Kho lưu trữ các kỳ số liệu điều hành (ngày · tháng · quý · bán niên · năm)
-                  </h3>
-                  <p className="text-xs text-neutral-500">
-                    Chọn bất kỳ file nào bên dưới để xem và kết xuất Sheet{' '}
-                    <span className="font-mono">tomtat</span> &amp; Sheet{' '}
-                    <span className="font-mono">chi tiết</span> của kỳ đó
-                  </p>
-                </div>
+                <h3 className="text-sm font-bold text-neutral-900">
+                  Nhật ký dữ liệu
+                </h3>
               </div>
             </div>
 
@@ -216,8 +209,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                   {pageSnapshots.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="py-8 px-4 text-center text-neutral-500">
-                        Chưa có kỳ số liệu nào trong kho lưu trữ. Hãy đồng bộ từ Google Drive hoặc
-                        khôi phục 5 file đính kèm.
+                        Chưa có số liệu. Hãy đồng bộ từ Google Drive hoặc khôi phục 5 file đính kèm.
                       </td>
                     </tr>
                   ) : (
@@ -341,19 +333,16 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
           {/* Right Panel: Automated Google Drive Sync */}
           <div className="lg:col-span-5 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-6 flex flex-col justify-between space-y-4">
             <form onSubmit={handleSaveSchedule} className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
-                <span className="font-semibold text-[#0E7C47]">
-                  Kết nối tự động Google Drive (Apps Script)
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-base font-bold text-neutral-900">
+                  Đồng bộ dữ liệu tự động
+                </h3>
                 {driveSyncConfig.lastSyncedFileName && (
                   <span className="font-mono text-[11px] text-[#0E7C47]">
                     Đã nạp: {driveSyncConfig.lastSyncedFileName} ({driveSyncConfig.lastSyncAt})
                   </span>
                 )}
               </div>
-              <h3 className="text-base font-bold text-neutral-900">
-                Đồng bộ dữ liệu tự động
-              </h3>
 
               <div className="space-y-3 text-xs">
                 <div className="max-w-sm">
@@ -375,7 +364,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                   <div className="sm:col-span-6">
                     <label className="block text-neutral-600 mb-1">
-                      Mã bí mật (<span className="font-mono">API_TOKEN</span> trong Apps Script)
+                      Mã bí mật
                     </label>
                     <div className="relative">
                       <KeyRound className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
