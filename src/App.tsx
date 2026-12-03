@@ -898,21 +898,37 @@ export default function App() {
       {/* Top Bar */}
       <header className="bg-[#A61C3C] text-white border-b border-[#8C1531]">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-8 px-6 py-4">
-          <nav className="flex items-center gap-6 text-sm font-medium text-white/90 overflow-x-auto">
+          <div className="flex items-center gap-6 overflow-x-auto">
             <a
               href="#tongquan"
               onClick={(e) => {
                 e.preventDefault();
                 setActiveTab('TOMTAT');
               }}
-              className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                activeTab === 'TOMTAT'
-                  ? 'border-white text-white font-semibold'
-                  : 'border-transparent hover:text-white hover:border-white/50'
-              }`}
+              aria-label="Trang chủ Tổng quan"
+              className="shrink-0 block p-0 m-0 leading-none"
             >
-              Tổng quan
+              <img
+                src={`${import.meta.env.BASE_URL}logo_solieu.png`}
+                alt="SO LIEU"
+                className="h-10 w-10 block p-0 m-0 object-contain"
+              />
             </a>
+            <nav className="flex items-center gap-6 text-sm font-medium text-white/90">
+              <a
+                href="#tongquan"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveTab('TOMTAT');
+                }}
+                className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                  activeTab === 'TOMTAT'
+                    ? 'border-white text-white font-semibold'
+                    : 'border-transparent hover:text-white hover:border-white/50'
+                }`}
+              >
+                Tổng quan
+              </a>
             <a
               href="#chitiet"
               onClick={(e) => {
@@ -956,6 +972,7 @@ export default function App() {
               Dữ liệu
             </a>
           </nav>
+          </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
             <button
