@@ -602,7 +602,7 @@ export default function App() {
       <main className="flex-1 max-w-[1440px] w-full mx-auto px-6 py-8">
         {!isHydratedFromCloud && snapshots.length === 0 ? (
           <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center text-xs text-neutral-600">
-            Đang tải dữ liệu đồng bộ từ cơ sở dữ liệu <span className="font-mono">solieu4711</span>...
+            Đang tải dữ liệu đồng bộ từ cơ sở dữ liệu Firestore...
           </div>
         ) : (
           <>

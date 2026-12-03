@@ -1,12 +1,9 @@
 {
-  "projectId": "solieu4711",
-  "appId": "1:287951918314:web:7a4deaadb5c5564e36b393",
-  "apiKey": "AIzaSyBfvcnzg_o0tEuAxL_ttew6moq0k0q1wH0",
-  "authDomain": "solieu4711.firebaseapp.com",
-  "firestoreDatabaseId": "solieu4711",
-  "storageBucket": "solieu4711.firebasestorage.app",
-  "messagingSenderId": "287951918314",
-  "measurementId": "",
-  "oAuthClientId": "287951918314-8j6rhecl02l5lefrn3ddmbgasc36jcd6.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "projectId": "solieudh",
+  "appId": "1:248504943899:web:45350f6d1e5f48367dffbe",
+  "apiKey": "AIzaSyBTcSfWLjnLpOl_6x4SLAs4jtUH3Z5Yqlw",
+  "authDomain": "solieudh.firebaseapp.com",
+  "firestoreDatabaseId": "",
+  "storageBucket": "solieudh.firebasestorage.app",
+  "messagingSenderId": "248504943899"
 }

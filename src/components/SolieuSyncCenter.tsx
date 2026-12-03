@@ -84,7 +84,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
       const initial = getInitialSnapshots();
       await onRestoreInitialSnapshots(initial);
       setSyncMessage(
-        'Đã nạp đồng bộ 5 file số liệu (T7 · T8 · T9 · T10 · T11) vào cơ sở dữ liệu solieu4711.'
+        'Đã nạp đồng bộ 5 file số liệu (T7 · T8 · T9 · T10 · T11) vào cơ sở dữ liệu Firestore.'
       );
     } catch {
       setSyncError('Không thể khôi phục 5 file số liệu đính kèm. Vui lòng thử lại.');
