@@ -10,7 +10,6 @@ import {
 import {
   DailySldhSnapshot,
   formatSldhNumber,
-  PERIOD_MODE_LABELS,
   ReportingPeriodMode,
   TomTatRow,
 } from '../utils/sldhParserAndAggregator';
@@ -29,7 +28,6 @@ interface ExecutiveOverviewProps {
 export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
   snapshot,
   allSnapshots,
-  periodMode,
   onUpdateTomTatRow,
   onJumpToDetailCode,
 }) => {
@@ -161,57 +159,57 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* Compact Executive Summary Strip */}
-      <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-          <span className="font-bold text-[#A61C3C] tabular-nums">{snapshot.titleLine}</span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums">{snapshot.fxLine}</span>
-        </div>
-
-        <div className="pt-3 border-t border-neutral-200 flex flex-wrap items-center gap-4 text-xs text-neutral-600">
-          <span>
-            Quy mô NV + DN:{' '}
-            <strong className="font-mono text-neutral-900 tabular-nums">
-              {formatSldhNumber((rNguonVon?.ngayHomNay ?? 0) + (rDuNo?.ngayHomNay ?? 0))} triệu đ
-            </strong>
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            Tỷ lệ CASA:{' '}
-            <strong className="font-mono text-[#0E7C47] tabular-nums">
-              {formatSldhNumber(getDetailVal('11100', 31.72), 2, true)}
-            </strong>
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            Tỷ trọng Dư nợ NNNT:{' '}
-            <strong className="font-mono text-[#0E7C47] tabular-nums">
-              {formatSldhNumber(getDetailVal('32100', 96.56), 2, true)}
-            </strong>
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            Nhân sự:{' '}
-            <strong className="font-mono tabular-nums">
-              {formatSldhNumber(getDetailVal('93203', 11))} LĐ ({String(getDetailVal('93204', 4)).padStart(2, '0')} CBTD)
-            </strong>
-          </span>
-        </div>
-      </section>
-
-      {/* Unified Số Liệu Điều Hành Frame (Header + 8 Key Indicators + 14-Column Table) */}
+      {/* Unified TỔNG QUAN & Số Liệu Điều Hành Frame (Header + Summary + 8 Key Indicators + 14-Column Table) */}
       <section className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
-        <div className="p-6 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
-          <div>
+        <div className="p-6 border-b border-neutral-200 space-y-3.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div className="flex flex-wrap items-baseline gap-2.5">
+              <h2 className="text-lg sm:text-xl font-bold text-[#A61C3C] tabular-nums">
+                {snapshot.titleLine}
+              </h2>
+              <span aria-hidden="true" className="text-neutral-300">
+                ·
+              </span>
+              <span className="text-xs font-mono text-neutral-500 tabular-nums">
+                {snapshot.fxLine}
+              </span>
+            </div>
+
             <div className="flex items-center gap-2 text-xs text-neutral-500">
               <span className="font-semibold text-[#A61C3C]">TỔNG QUAN</span>
               <span aria-hidden="true">·</span>
               <span>Đơn vị tính: Triệu đồng, %, Khách hàng</span>
             </div>
-            <h2 className="text-lg font-bold text-neutral-900 mt-1">
-              Số liệu điều hành — kỳ số liệu {snapshot.reportDate}
-            </h2>
+          </div>
+
+          <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center gap-4 text-xs text-neutral-600">
+            <span>
+              Quy mô NV + DN:{' '}
+              <strong className="font-mono text-neutral-900 tabular-nums">
+                {formatSldhNumber((rNguonVon?.ngayHomNay ?? 0) + (rDuNo?.ngayHomNay ?? 0))} triệu đ
+              </strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Tỷ lệ CASA:{' '}
+              <strong className="font-mono text-[#0E7C47] tabular-nums">
+                {formatSldhNumber(getDetailVal('11100', 31.72), 2, true)}
+              </strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Tỷ trọng Dư nợ NNNT:{' '}
+              <strong className="font-mono text-[#0E7C47] tabular-nums">
+                {formatSldhNumber(getDetailVal('32100', 96.56), 2, true)}
+              </strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Nhân sự:{' '}
+              <strong className="font-mono tabular-nums">
+                {formatSldhNumber(getDetailVal('93203', 11))} LĐ ({String(getDetailVal('93204', 4)).padStart(2, '0')} CBTD)
+              </strong>
+            </span>
           </div>
         </div>
 
@@ -930,14 +928,9 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
       {/* Periodic Multi-Cycle Summary Section (Theo dõi định kỳ Hàng tháng T7 · T8 · T9 · T10 · T11, Quý, Bán niên, Cả năm) */}
       <section className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
         <div className="p-6 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h3 className="text-base font-bold text-neutral-900">
-              Bảng theo dõi chuỗi số liệu thực tế cuối tháng 7 · 8 · 9 · 10 · 11/2026
-            </h3>
-            <p className="text-xs text-neutral-500">
-              Tổng hợp trực tiếp từ 5 file SLDH thực tế (<span className="font-mono">sldh310726, sldh310826, sldh300926, sldh311026, sldh301126</span>) — Chế độ: {PERIOD_MODE_LABELS[periodMode]}
-            </p>
-          </div>
+          <h3 className="text-base font-bold text-neutral-900">
+            Bảng theo dõi chuỗi số liệu thực tế cuối tháng 7 · 8 · 9 · 10 · 11/2026
+          </h3>
         </div>
 
         <div className="overflow-x-auto">
