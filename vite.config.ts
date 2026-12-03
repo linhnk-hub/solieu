@@ -7,13 +7,11 @@ import {defineConfig} from 'vite';
 const resolveBasePath = (): string => {
   const envBase = process.env.VITE_BASE_PATH?.trim();
   if (envBase) {
+    if (envBase === './' || envBase === '.') return './';
     return envBase.endsWith('/') ? envBase : `${envBase}/`;
   }
-  if (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_REPOSITORY) {
-    const repoName = process.env.GITHUB_REPOSITORY.split('/')[1];
-    if (repoName && !repoName.endsWith('.github.io')) {
-      return `/${repoName}/`;
-    }
+  if (process.env.GITHUB_ACTIONS === 'true') {
+    return './';
   }
   return '/';
 };
