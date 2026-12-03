@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Calendar,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -11,8 +12,17 @@ import {
   RefreshCw,
   Upload,
 } from 'lucide-react';
-import { DailySldhSnapshot } from '../utils/sldhParserAndAggregator';
+import {
+  DailySldhSnapshot,
+  formatSldhNumber,
+  TomTatRow,
+} from '../utils/sldhParserAndAggregator';
 import { DriveSyncConfig } from '../utils/driveAppsScriptSync';
+import {
+  formatVnDate,
+  normalizeVnDate,
+  parseVnDate,
+} from '../utils/dateUtils';
 
 const ARCHIVE_PAGE_SIZE = 10;
 
@@ -45,6 +55,25 @@ interface SolieuSyncCenterProps {
   onImportLocalFiles: (files: File[]) => Promise<SyncDriveResult>;
 }
 
+interface QuickIndicatorConfig {
+  stt: number;
+  label: string;
+  isPercent?: boolean;
+  isCeiling?: boolean;
+}
+
+const QUICK_VIEW_INDICATORS: QuickIndicatorConfig[] = [
+  { stt: 1, label: '01. Nguồn vốn' },
+  { stt: 3, label: '02. Dư nợ' },
+  { stt: 7, label: '03. Tỷ lệ nợ xấu', isPercent: true, isCeiling: true },
+  { stt: 11, label: '04. Thu dịch vụ' },
+  { stt: 10, label: '05. Trích lập dự phòng', isCeiling: true },
+  { stt: 9, label: '06. Thu nợ XLRR' },
+  { stt: 12, label: '07. Chênh lệch tài chính sau trích lập dự phòng' },
+];
+
+const MINI_CALENDAR_WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
 export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   snapshots,
   activeSnapshotId,
@@ -70,7 +99,17 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   const [archivePage, setArchivePage] = useState<number>(1);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const [isCalendarOpen, setIsCalendarOpen] = useState<boolean>(false);
+  const [calendarMonth, setCalendarMonth] = useState<Date>(() => {
+    const active = snapshots.find((s) => s.id === activeSnapshotId) || snapshots[0];
+    const parsed = active ? parseVnDate(active.reportDate) : null;
+    const base = parsed || new Date();
+    return new Date(base.getFullYear(), base.getMonth(), 1);
+  });
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const calendarPopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setScriptUrl(driveSyncConfig.scriptUrl);
@@ -79,6 +118,62 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     setLocalPath(driveSyncConfig.driveFolderPath);
     setLocalAuto(driveSyncConfig.autoSyncEnabled);
   }, [driveSyncConfig]);
+
+  // Close calendar popover when clicking outside
+  useEffect(() => {
+    if (!isCalendarOpen) return;
+    const handleOutsideClick = (ev: MouseEvent) => {
+      if (
+        calendarPopoverRef.current &&
+        !calendarPopoverRef.current.contains(ev.target as Node)
+      ) {
+        setIsCalendarOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [isCalendarOpen]);
+
+  const selectedSnapshot = useMemo(
+    () => snapshots.find((s) => s.id === activeSnapshotId) || snapshots[0] || null,
+    [snapshots, activeSnapshotId]
+  );
+
+  useEffect(() => {
+    if (!selectedSnapshot) return;
+    const parsed = parseVnDate(selectedSnapshot.reportDate);
+    if (parsed) {
+      setCalendarMonth(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
+    }
+  }, [selectedSnapshot?.id, selectedSnapshot?.reportDate]);
+
+  const snapshotsByDate = useMemo(() => {
+    const map = new Map<string, DailySldhSnapshot>();
+    for (const snap of snapshots) {
+      const key = normalizeVnDate(snap.reportDate);
+      if (!map.has(key)) {
+        map.set(key, snap);
+      }
+    }
+    return map;
+  }, [snapshots]);
+
+  const calendarCells = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    // Monday-first offset: Mon=0..Sun=6
+    const startOffset = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1;
+    const cells: (Date | null)[] = [];
+    for (let i = 0; i < startOffset; i++) {
+      cells.push(null);
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      cells.push(new Date(year, month, day));
+    }
+    return cells;
+  }, [calendarMonth]);
 
   const busy = isSyncing || isAutoSyncingDrive || isSavingConfig || isUploadingFiles;
 
@@ -90,6 +185,14 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     autoSyncTime: localTime || '07:30',
     driveFolderPath: localPath.trim() || 'SOLIEU',
   });
+
+  const handleSelectSnapshotAndJumpPage = (snap: DailySldhSnapshot) => {
+    onSelectSnapshot(snap);
+    const idx = snapshots.findIndex((s) => s.id === snap.id);
+    if (idx >= 0) {
+      setArchivePage(Math.floor(idx / ARCHIVE_PAGE_SIZE) + 1);
+    }
+  };
 
   const handleConfirmDelete = async (e: React.MouseEvent, snap: DailySldhSnapshot) => {
     e.stopPropagation();
@@ -150,7 +253,9 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
         );
       }
       if (res.skippedFiles.length > 0) {
-        parts.push(`Bỏ qua ${res.skippedFiles.length} file không đọc được (${res.skippedFiles.join(', ')}).`);
+        parts.push(
+          `Bỏ qua ${res.skippedFiles.length} file không đọc được (${res.skippedFiles.join(', ')}).`
+        );
       }
       if (res.isLegacySingleFile) {
         parts.push(
@@ -213,6 +318,30 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   const startItem = snapshots.length === 0 ? 0 : (safePage - 1) * ARCHIVE_PAGE_SIZE + 1;
   const endItem = Math.min(safePage * ARCHIVE_PAGE_SIZE, snapshots.length);
 
+  const quickViewRows = useMemo(() => {
+    if (!selectedSnapshot) return [];
+    const byStt = new Map<number, TomTatRow>();
+    for (const r of selectedSnapshot.tomTatRows) {
+      byStt.set(r.stt, r);
+    }
+    return QUICK_VIEW_INDICATORS.map((cfg) => {
+      const row = byStt.get(cfg.stt);
+      const val = row?.ngayHomNay ?? 0;
+      const plan = row?.khNamNay ?? 0;
+      const execPct =
+        plan > 0
+          ? Number(((val / plan) * 100).toFixed(2))
+          : (row?.soKeHoachNamPct ?? 0);
+      return {
+        ...cfg,
+        row,
+        val,
+        plan,
+        execPct,
+      };
+    });
+  }, [selectedSnapshot]);
+
   return (
     <div className="space-y-6">
       <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-6">
@@ -266,22 +395,23 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-semibold text-neutral-600">
-                    <th className="py-3 px-4">Tên file</th>
-                    <th className="py-3 px-4">Ngày số liệu</th>
-                    <th className="py-3 px-4 text-right">Số dòng chi tiết</th>
-                    <th className="py-3 px-4 text-right">Thao tác</th>
+                    <th className="py-2 px-3">Tên file</th>
+                    <th className="py-2 px-3">Ngày số liệu</th>
+                    <th className="py-2 px-3">Ngày cập nhật</th>
+                    <th className="py-2 px-3 text-right">Số dòng chi tiết</th>
+                    <th className="py-2 px-3 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-200 text-xs">
                   {pageSnapshots.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 px-4 text-center text-neutral-500">
-                        Chưa có số liệu. Hãy đồng bộ từ Google Drive.
+                      <td colSpan={5} className="py-8 px-3 text-center text-neutral-500">
+                        Chưa có số liệu. Hãy đồng bộ từ Google Drive hoặc bấm Load file.
                       </td>
                     </tr>
                   ) : (
                     pageSnapshots.map((snap) => {
-                      const isCurrent = snap.id === activeSnapshotId;
+                      const isCurrent = snap.id === selectedSnapshot?.id;
                       const isConfirming = confirmDeleteId === snap.id;
                       const isDeletingThis = deletingId === snap.id;
                       return (
@@ -289,25 +419,28 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                           key={snap.id}
                           onClick={() => onSelectSnapshot(snap)}
                           className={`hover:bg-neutral-50 transition-colors cursor-pointer ${
-                            isCurrent ? 'bg-[#A61C3C]/[0.05]' : ''
+                            isCurrent ? 'bg-[#A61C3C]/[0.06]' : ''
                           }`}
                         >
-                          <td className="py-3 px-4 font-mono font-medium text-neutral-900">
-                            <div className="flex items-center gap-2">
-                              <FileSpreadsheet className="w-4 h-4 text-[#0E7C47] shrink-0" />
+                          <td className="py-1.5 px-3 font-mono font-medium text-neutral-900">
+                            <div className="flex items-center gap-1.5">
+                              <FileSpreadsheet className="w-3.5 h-3.5 text-[#0E7C47] shrink-0" />
                               <span className={isCurrent ? 'font-bold text-[#A61C3C]' : ''}>
                                 {snap.fileName}
                               </span>
                             </div>
                           </td>
-                          <td className="py-3 px-4 font-mono font-semibold text-[#A61C3C] tabular-nums">
+                          <td className="py-1.5 px-3 font-mono font-semibold text-[#A61C3C] tabular-nums whitespace-nowrap">
                             {snap.reportDate}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-neutral-700">
+                          <td className="py-1.5 px-3 font-mono text-neutral-600 tabular-nums whitespace-nowrap">
+                            {snap.syncedAt || '—'}
+                          </td>
+                          <td className="py-1.5 px-3 text-right font-mono tabular-nums text-neutral-700 whitespace-nowrap">
                             {snap.detailRows.length} dòng
                           </td>
                           <td
-                            className="py-3 px-4 text-right whitespace-nowrap"
+                            className="py-1.5 px-3 text-right whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {isConfirming ? (
@@ -316,7 +449,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                                   type="button"
                                   disabled={isDeletingThis}
                                   onClick={(e) => void handleConfirmDelete(e, snap)}
-                                  className="px-2.5 py-1 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+                                  className="px-2 py-0.5 text-[11px] font-semibold text-white bg-[#DC2626] hover:bg-[#B91C1C] disabled:opacity-60 rounded transition-colors cursor-pointer"
                                 >
                                   {isDeletingThis ? 'Đang xóa...' : 'Xác nhận'}
                                 </button>
@@ -327,7 +460,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                                     e.stopPropagation();
                                     setConfirmDeleteId(null);
                                   }}
-                                  className="px-2.5 py-1 text-xs font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-md transition-colors cursor-pointer"
+                                  className="px-2 py-0.5 text-[11px] font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded transition-colors cursor-pointer"
                                 >
                                   Hủy
                                 </button>
@@ -339,7 +472,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                                   e.stopPropagation();
                                   setConfirmDeleteId(snap.id);
                                 }}
-                                className="px-2.5 py-1 text-xs font-medium text-[#DC2626] bg-[#DC2626]/10 hover:bg-[#DC2626] hover:text-white rounded-md transition-colors cursor-pointer"
+                                className="px-2.5 py-0.5 text-[11px] font-medium text-[#DC2626] bg-[#DC2626]/10 hover:bg-[#DC2626] hover:text-white rounded transition-colors cursor-pointer"
                               >
                                 Xóa
                               </button>
@@ -353,13 +486,122 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
               </table>
             </div>
 
-            {/* Pagination Bar (10 rows per page) */}
-            <div className="mt-auto px-5 py-3 bg-[#F8F9FA] border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-600">
+            {/* Pagination Bar (10 rows per page) + Quick Calendar Button next to Trước */}
+            <div className="mt-auto px-5 py-3 bg-[#F8F9FA] border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-600 relative">
               <div>
                 Hiển thị <strong className="font-mono text-neutral-900">{startItem}–{endItem}</strong> trên tổng số{' '}
                 <strong className="font-mono text-neutral-900">{snapshots.length}</strong> kỳ (10 dòng/trang)
               </div>
-              <div className="flex items-center gap-1.5">
+
+              <div className="flex items-center gap-1.5" ref={calendarPopoverRef}>
+                {/* Quick Calendar Picker Button */}
+                <div className="relative">
+                  <button
+                    type="button"
+                    disabled={snapshots.length === 0}
+                    onClick={() => setIsCalendarOpen((prev) => !prev)}
+                    className={`px-2.5 py-1 border rounded-md flex items-center gap-1 cursor-pointer disabled:opacity-40 transition-colors ${
+                      isCalendarOpen
+                        ? 'bg-[#A61C3C] text-white border-[#A61C3C]'
+                        : 'bg-white border-neutral-300 text-neutral-700 hover:bg-neutral-100'
+                    }`}
+                    title="Chọn nhanh ngày số liệu trên lịch"
+                  >
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>Lịch</span>
+                  </button>
+
+                  {isCalendarOpen && (
+                    <div className="absolute right-0 bottom-full mb-2 w-72 bg-white border border-neutral-200 rounded-xl shadow-xl p-3.5 z-40 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCalendarMonth(
+                              (prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1)
+                            )
+                          }
+                          className="p-1 rounded hover:bg-neutral-100 text-neutral-700 cursor-pointer"
+                          aria-label="Tháng trước"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <span className="text-xs font-bold text-neutral-900">
+                          Tháng {String(calendarMonth.getMonth() + 1).padStart(2, '0')}/
+                          {calendarMonth.getFullYear()}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCalendarMonth(
+                              (prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1)
+                            )
+                          }
+                          className="p-1 rounded hover:bg-neutral-100 text-neutral-700 cursor-pointer"
+                          aria-label="Tháng sau"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-neutral-500">
+                        {MINI_CALENDAR_WEEKDAYS.map((wd) => (
+                          <div key={wd} className="py-1">
+                            {wd}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1 text-center text-[11px]">
+                        {calendarCells.map((cellDate, idx) => {
+                          if (!cellDate) {
+                            return <div key={`empty-${idx}`} className="h-7" />;
+                          }
+                          const key = formatVnDate(cellDate);
+                          const snap = snapshotsByDate.get(key);
+                          const isSelected = Boolean(
+                            selectedSnapshot &&
+                              normalizeVnDate(selectedSnapshot.reportDate) === key
+                          );
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              disabled={!snap}
+                              onClick={() => {
+                                if (!snap) return;
+                                handleSelectSnapshotAndJumpPage(snap);
+                                setIsCalendarOpen(false);
+                              }}
+                              title={snap ? `${key} — ${snap.fileName}` : `${key} (Chưa có dữ liệu)`}
+                              className={`h-7 rounded-md font-mono tabular-nums flex flex-col items-center justify-center relative transition-colors ${
+                                isSelected
+                                  ? 'bg-[#A61C3C] text-white font-bold cursor-pointer'
+                                  : snap
+                                  ? 'bg-[#0E7C47]/10 text-[#0E7C47] font-semibold hover:bg-[#A61C3C] hover:text-white cursor-pointer'
+                                  : 'text-neutral-300 cursor-default'
+                              }`}
+                            >
+                              <span>{cellDate.getDate()}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[10px] text-neutral-500">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-sm bg-[#0E7C47]/30 inline-block" />
+                          Ngày có số liệu
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2 h-2 rounded-sm bg-[#A61C3C] inline-block" />
+                          Đang chọn
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   disabled={safePage <= 1}
@@ -396,105 +638,102 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             </div>
           </div>
 
-          {/* Right Panel: Automated Google Drive Sync */}
-          <div className="lg:col-span-5 bg-[#F8F9FA] border border-neutral-200 rounded-xl overflow-hidden flex flex-col h-full">
-            <div className="px-5 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2 bg-[#F8F9FA]">
-              <h3 className="text-base font-bold text-neutral-900">
-                Đồng bộ dữ liệu tự động
-              </h3>
-              {driveSyncConfig.lastSyncedFileName && (
-                <span className="font-mono text-[11px] text-[#0E7C47]">
-                  Đã nạp: {driveSyncConfig.lastSyncedFileName} ({driveSyncConfig.lastSyncAt})
-                </span>
-              )}
-            </div>
+          {/* Right Column: Đồng bộ dữ liệu tự động + Xem nhanh (total height matches Nhật ký dữ liệu) */}
+          <div className="lg:col-span-5 flex flex-col gap-5 h-full">
+            {/* Top Card: Đồng bộ dữ liệu tự động */}
+            <div className="bg-[#F8F9FA] border border-neutral-200 rounded-xl overflow-hidden flex flex-col">
+              <div className="px-5 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2 bg-[#F8F9FA]">
+                <h3 className="text-base font-bold text-neutral-900">
+                  Đồng bộ dữ liệu tự động
+                </h3>
+              </div>
 
-            <form
-              onSubmit={(e) => void handleSaveSchedule(e)}
-              className="p-6 flex-1 flex flex-col justify-between space-y-4"
-            >
-              <div className="space-y-4 text-xs">
-                <div>
-                  <label className="block text-neutral-600 mb-1">
-                    Đường dẫn Google Apps Script Web App
-                  </label>
-                  <div className="relative">
-                    <Link2 className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="url"
-                      value={scriptUrl}
-                      onChange={(e) => setScriptUrl(e.target.value)}
-                      placeholder="https://script.google.com/macros/s/.../exec"
-                      className="w-full pl-8 pr-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                  <div className="sm:col-span-6">
+              <form
+                onSubmit={(e) => void handleSaveSchedule(e)}
+                className="p-5 flex flex-col space-y-3.5"
+              >
+                <div className="space-y-3 text-xs">
+                  <div>
                     <label className="block text-neutral-600 mb-1">
-                      Mã kích hoạt đồng bộ
+                      Đường dẫn Google Apps Script Web App
                     </label>
                     <div className="relative">
-                      <KeyRound className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Link2 className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
                       <input
-                        type={showToken ? 'text' : 'password'}
-                        value={apiToken}
-                        onChange={(e) => setApiToken(e.target.value)}
-                        placeholder="Nhập mã kích hoạt đồng bộ..."
-                        className="w-full pl-8 pr-9 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                        type="url"
+                        value={scriptUrl}
+                        onChange={(e) => setScriptUrl(e.target.value)}
+                        placeholder="https://script.google.com/macros/s/.../exec"
+                        className="w-full pl-8 pr-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowToken(!showToken)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                        aria-label="Hiện hoặc ẩn mã kích hoạt đồng bộ"
-                      >
-                        {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                      </button>
                     </div>
                   </div>
 
-                  <div className="sm:col-span-3">
-                    <label className="block text-neutral-600 mb-1">Thư mục Drive</label>
-                    <input
-                      type="text"
-                      value={localPath}
-                      onChange={(e) => setLocalPath(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-6">
+                      <label className="block text-neutral-600 mb-1">
+                        Mã kích hoạt đồng bộ
+                      </label>
+                      <div className="relative">
+                        <KeyRound className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type={showToken ? 'text' : 'password'}
+                          value={apiToken}
+                          onChange={(e) => setApiToken(e.target.value)}
+                          placeholder="Nhập mã kích hoạt đồng bộ..."
+                          className="w-full pl-8 pr-9 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowToken(!showToken)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                          aria-label="Hiện hoặc ẩn mã kích hoạt đồng bộ"
+                        >
+                          {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label className="block text-neutral-600 mb-1">Thư mục Drive</label>
+                      <input
+                        type="text"
+                        value={localPath}
+                        onChange={(e) => setLocalPath(e.target.value)}
+                        className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label className="block text-neutral-600 mb-1">Giờ tự đồng bộ</label>
+                      <input
+                        type="time"
+                        value={localTime}
+                        onChange={(e) => setLocalTime(e.target.value)}
+                        className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                      />
+                    </div>
                   </div>
 
-                  <div className="sm:col-span-3">
-                    <label className="block text-neutral-600 mb-1">Giờ tự đồng bộ</label>
-                    <input
-                      type="time"
-                      value={localTime}
-                      onChange={(e) => setLocalTime(e.target.value)}
-                      className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
-                    />
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+                    <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={localAuto}
+                        onChange={(e) => setLocalAuto(e.target.checked)}
+                        className="accent-[#A61C3C]"
+                      />
+                      <span>Tự động đồng bộ toàn bộ file trong thư mục khi mở web và theo giờ hàng ngày</span>
+                    </label>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <label className="flex items-center gap-2 text-xs text-neutral-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={localAuto}
-                      onChange={(e) => setLocalAuto(e.target.checked)}
-                      className="accent-[#A61C3C]"
-                    />
-                    <span>Tự động đồng bộ toàn bộ file trong thư mục khi mở web và theo giờ hàng ngày</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-neutral-200 mt-auto">
+                <div className="flex flex-wrap items-center gap-2.5 pt-3 border-t border-neutral-200">
                   <button
                     type="button"
                     onClick={() => void handleSyncDriveNow()}
                     disabled={busy}
-                    className="flex-1 min-w-[180px] py-2.5 px-4 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="flex-1 min-w-[180px] py-2 px-4 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${busy ? 'animate-spin' : ''}`} />
                     <span>{isSyncing || isAutoSyncingDrive ? 'Đang tải từ Google Drive...' : 'Đồng bộ từ Drive ngay'}</span>
@@ -502,12 +741,72 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                   <button
                     type="submit"
                     disabled={busy}
-                    className="px-4 py-2.5 text-xs font-medium text-neutral-800 bg-white border border-neutral-300 hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+                    className="px-4 py-2 text-xs font-medium text-neutral-800 bg-white border border-neutral-300 hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
                   >
                     {isSavingConfig ? 'Đang lưu...' : 'Lưu cấu hình'}
                   </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Bottom Card: Xem nhanh (7 key indicators from Tổng quan) */}
+            <div className="bg-white border border-neutral-200 rounded-xl overflow-hidden flex flex-col flex-1">
+              <div className="px-5 py-3.5 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2 bg-[#F8F9FA]">
+                <h3 className="text-base font-bold text-neutral-900">
+                  Xem nhanh
+                </h3>
+                {selectedSnapshot && (
+                  <span className="font-mono text-xs font-semibold text-[#A61C3C] tabular-nums">
+                    Ngày {selectedSnapshot.reportDate}
+                  </span>
+                )}
               </div>
-            </form>
+
+              <div className="flex-1 flex flex-col justify-center">
+                {!selectedSnapshot ? (
+                  <div className="p-6 text-center text-xs text-neutral-500">
+                    Chưa có số liệu để xem nhanh.
+                  </div>
+                ) : (
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-neutral-200 bg-[#F8F9FA]/60 text-[11px] font-semibold text-neutral-600">
+                        <th className="py-1.5 px-4">Chỉ tiêu tổng quan</th>
+                        <th className="py-1.5 px-3 text-right">Thực hiện</th>
+                        <th className="py-1.5 px-4 text-right">% KH năm</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-100 text-xs">
+                      {quickViewRows.map((item) => (
+                        <tr key={item.stt} className="hover:bg-neutral-50/70">
+                          <td className="py-1.5 px-4 font-medium text-neutral-800">
+                            {item.label}
+                          </td>
+                          <td className="py-1.5 px-3 text-right font-mono font-semibold text-neutral-900 tabular-nums whitespace-nowrap">
+                            {item.isPercent
+                              ? formatSldhNumber(item.val, 2, true)
+                              : `${formatSldhNumber(item.val)} trđ`}
+                          </td>
+                          <td
+                            className={`py-1.5 px-4 text-right font-mono font-semibold tabular-nums whitespace-nowrap ${
+                              item.isCeiling
+                                ? item.execPct <= 100
+                                  ? 'text-[#0E7C47]'
+                                  : 'text-[#DC2626]'
+                                : item.execPct >= 85
+                                  ? 'text-[#0E7C47]'
+                                  : 'text-[#A61C3C]'
+                            }`}
+                          >
+                            {formatSldhNumber(item.execPct, 2, true)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </section>
