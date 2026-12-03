@@ -743,6 +743,26 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(ev.target as Node)) {
+        setIsExportMenuOpen(false);
+      }
+    };
+    const handleEscape = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setIsExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isExportMenuOpen]);
+
   if (!authReady) {
     return <AuthGateScreen isCheckingSession />;
   }
@@ -892,26 +912,6 @@ export default function App() {
     setHighlightedCode(code);
     setActiveTab('CHITIET');
   };
-
-  useEffect(() => {
-    if (!isExportMenuOpen) return;
-    const handleOutside = (ev: MouseEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(ev.target as Node)) {
-        setIsExportMenuOpen(false);
-      }
-    };
-    const handleEscape = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        setIsExportMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [isExportMenuOpen]);
 
   const exportBaseName = (() => {
     const raw = activeSnapshot?.reportDate || '';
