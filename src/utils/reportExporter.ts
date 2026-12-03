@@ -491,7 +491,7 @@ export const exportStyledSldhExcel = async (
   // Row 14: Section Title for 14-col table
   wsOverview.mergeCells('A14:N14');
   const sec1Header = wsOverview.getCell('A14');
-  sec1Header.value = `BẢNG CHỈ TIÊU CHUYÊN MÔN CHÍNH (${snapshot.reportDate})`;
+  sec1Header.value = 'BẢNG CHỈ TIÊU CHUYÊN MÔN CHÍNH';
   sec1Header.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: XL_COLORS.white } };
   sec1Header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL_COLORS.brandRed } };
   sec1Header.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -663,7 +663,7 @@ export const exportStyledSldhExcel = async (
 
     wsOverview.mergeCells(currentRow, 1, currentRow, 11);
     const mTitle = wsOverview.getCell(currentRow, 1);
-    mTitle.value = 'BẢNG SỐ LIỆU CUỐI THÁNG (T7 · T8 · T9 · T10 · T11/2026)';
+    mTitle.value = 'BẢNG SỐ LIỆU CUỐI THÁNG';
     mTitle.font = { name: 'Arial', size: 10.5, bold: true, color: { argb: XL_COLORS.white } };
     mTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL_COLORS.brandRed } };
     mTitle.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -1237,7 +1237,7 @@ export const buildStyledSldhPdfDocDefinition = (
     },
 
     // 14-Column Main Table Section Banner + Table (fits completely on Page 1)
-    makeBannerBlock(`BẢNG CHỈ TIÊU CHUYÊN MÔN CHÍNH (${snapshot.reportDate})`),
+    makeBannerBlock('BẢNG CHỈ TIÊU CHUYÊN MÔN CHÍNH'),
     {
       table: {
         headerRows: 2,
@@ -1309,7 +1309,7 @@ export const buildStyledSldhPdfDocDefinition = (
         text: '',
         pageBreak: 'before',
       },
-      makeBannerBlock('BẢNG SỐ LIỆU CUỐI THÁNG (T7 · T8 · T9 · T10 · T11/2026)'),
+      makeBannerBlock('BẢNG SỐ LIỆU CUỐI THÁNG'),
       {
         table: {
           headerRows: 1,
@@ -1438,20 +1438,10 @@ export const buildStyledSldhPdfDocDefinition = (
       if (currentPage === 1) return { text: '' };
       return {
         margin: [22, 7, 22, 0],
-        columns: [
-          {
-            text: `SO LIEU · ${snapshot.titleLine}`,
-            fontSize: 7.5,
-            bold: true,
-            color: PDF_COLORS.brandRed,
-          },
-          {
-            text: 'Đơn vị tính: Triệu đồng, %, Khách hàng',
-            fontSize: 7.2,
-            color: PDF_COLORS.textMuted,
-            alignment: 'right',
-          },
-        ],
+        text: 'Đơn vị tính: Triệu đồng, %, Khách hàng',
+        fontSize: 7.2,
+        color: PDF_COLORS.textMuted,
+        alignment: 'right',
       };
     },
     footer: (currentPage: number, pageCount: number) => ({
