@@ -24,7 +24,7 @@ import {
   parseVnDate,
 } from '../utils/dateUtils';
 
-const ARCHIVE_PAGE_SIZE = 10;
+const ARCHIVE_PAGE_SIZE = 15;
 
 export interface SaveConfigResult {
   cloudSaved: boolean;
@@ -490,7 +490,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             <div className="mt-auto px-5 py-3 bg-[#F8F9FA] border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-600 relative">
               <div>
                 Hiển thị <strong className="font-mono text-neutral-900">{startItem}–{endItem}</strong> trên tổng số{' '}
-                <strong className="font-mono text-neutral-900">{snapshots.length}</strong> kỳ (10 dòng/trang)
+                <strong className="font-mono text-neutral-900">{snapshots.length}</strong> kỳ (15 dòng/trang)
               </div>
 
               <div className="flex items-center gap-1.5" ref={calendarPopoverRef}>

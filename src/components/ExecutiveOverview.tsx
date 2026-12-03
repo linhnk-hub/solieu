@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
-  Calendar,
   Check,
   Edit3,
   ExternalLink,
@@ -31,7 +30,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
   snapshot,
   allSnapshots,
   periodMode,
-  onChangePeriodMode,
   onUpdateTomTatRow,
   onJumpToDetailCode,
 }) => {
@@ -166,11 +164,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
       {/* Compact Executive Summary Strip */}
       <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-          <span className="font-semibold text-[#A61C3C]">
-            Báo cáo số liệu điều hành
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="font-mono tabular-nums">{snapshot.titleLine}</span>
+          <span className="font-bold text-[#A61C3C] tabular-nums">{snapshot.titleLine}</span>
           <span aria-hidden="true">·</span>
           <span className="font-mono tabular-nums">{snapshot.fxLine}</span>
         </div>
@@ -206,8 +200,23 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
         </div>
       </section>
 
-      {/* 8 Key Executive Indicators */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      {/* Unified Số Liệu Điều Hành Frame (Header + 8 Key Indicators + 14-Column Table) */}
+      <section className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
+        <div className="p-6 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-xs text-neutral-500">
+              <span className="font-semibold text-[#A61C3C]">TỔNG QUAN</span>
+              <span aria-hidden="true">·</span>
+              <span>Đơn vị tính: Triệu đồng, %, Khách hàng</span>
+            </div>
+            <h2 className="text-lg font-bold text-neutral-900 mt-1">
+              Số liệu điều hành — kỳ số liệu {snapshot.reportDate}
+            </h2>
+          </div>
+        </div>
+
+        {/* 8 Key Executive Indicators */}
+        <div className="p-6 border-b border-neutral-200 bg-[#F8F9FA]/50 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
         {/* 1. Nguồn vốn */}
         <div
           onClick={() => onJumpToDetailCode('10100')}
@@ -631,55 +640,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
             </div>
           </div>
         </div>
-      </section>
-
-      {/* Main Sheet "tomtat" Section matching Form Mẫu Số Liệu Điều Hành */}
-      <section className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
-        <div className="p-6 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs text-neutral-500">
-              <span className="font-semibold text-[#A61C3C]">TỔNG QUAN</span>
-              <span aria-hidden="true">·</span>
-              <span>Đơn vị tính: Triệu đồng, %, Khách hàng</span>
-            </div>
-            <h2 className="text-lg font-bold text-neutral-900 mt-1">
-              Số liệu điều hành — kỳ số liệu {snapshot.reportDate}
-            </h2>
-          </div>
-
-          {/* Periodic Reporting Mode Switcher (Ngày / Tháng / Quý / Bán niên / Cả năm) */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-neutral-500 flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-[#A61C3C]" />
-              <span>Chế độ báo cáo định kỳ:</span>
-            </span>
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-neutral-100 rounded-lg">
-              {(['NGAY', 'THANG', 'QUY', 'BAN_NIEN', 'NAM'] as ReportingPeriodMode[]).map(
-                (m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => onChangePeriodMode(m)}
-                    className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      periodMode === m
-                        ? 'bg-[#A61C3C] text-white shadow-xs'
-                        : 'text-neutral-600 hover:text-neutral-900'
-                    }`}
-                  >
-                    {m === 'NGAY'
-                      ? 'Hàng ngày'
-                      : m === 'THANG'
-                        ? 'Hàng tháng'
-                        : m === 'QUY'
-                          ? 'Hàng quý'
-                          : m === 'BAN_NIEN'
-                            ? 'Bán niên'
-                            : 'Cả năm'}
-                  </button>
-                )
-              )}
-            </div>
-          </div>
         </div>
 
         {/* Exact 14-Column Table of Sheet tomtat */}
@@ -978,9 +938,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
               Tổng hợp trực tiếp từ 5 file SLDH thực tế (<span className="font-mono">sldh310726, sldh310826, sldh300926, sldh311026, sldh301126</span>) — Chế độ: {PERIOD_MODE_LABELS[periodMode]}
             </p>
           </div>
-          <span className="text-xs font-mono text-neutral-500">
-            Nguồn: 5 kỳ số liệu thực tế trong thư mục SOLIEU ({allSnapshots.length} kỳ lưu trữ)
-          </span>
         </div>
 
         <div className="overflow-x-auto">
