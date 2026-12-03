@@ -491,3 +491,28 @@ export const updateDirectiveStatusInFirestore = async (
     handleFirestoreError(error, OperationType.UPDATE, docPath);
   }
 };
+
+export const updateDirectiveInFirestore = async (
+  dir: DirectiveRecord
+): Promise<void> => {
+  const safeId = sanitizeId(dir.id);
+  const docPath = `directives/${safeId}`;
+  try {
+    await updateDoc(doc(getActiveDb(), 'directives', safeId), {
+      code: clampStr(dir.code, 32, 'ĐH-01'),
+      codeRef: clampStr(dir.codeRef, 64),
+      pillar: clampStr(dir.pillar, 120),
+      title: clampStr(dir.title, 300, 'Chỉ đạo điều hành'),
+      currentDiagnosis: clampStr(dir.currentDiagnosis, 2000),
+      quantitativeTarget: clampStr(dir.quantitativeTarget, 1000),
+      actionPlan: clampStr(dir.actionPlan, 2000),
+      assignedUnit: clampStr(dir.assignedUnit, 200),
+      deadline: clampStr(dir.deadline, 32),
+      priority: dir.priority,
+      status: dir.status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, docPath);
+  }
+};

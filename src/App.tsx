@@ -41,6 +41,7 @@ import {
   subscribeDirectives,
   subscribeSnapshots,
   subscribeWorkspaceSettings,
+  updateDirectiveInFirestore,
   updateDirectiveStatusInFirestore,
   updateSnapshotDetailsInFirestore,
   updateSnapshotTomTatInFirestore,
@@ -867,6 +868,17 @@ export default function App() {
     );
   };
 
+  const handleUpdateDirective = (updated: KhanhSonDirective) => {
+    setDirectives((prev) =>
+      prev.map((d) => (d.id === updated.id ? updated : d))
+    );
+    if (firebaseUser) {
+      void updateDirectiveInFirestore(updated).catch((err) =>
+        setCloudWarning(formatFirestoreWarning(err))
+      );
+    }
+  };
+
   const handleJumpToDetailCode = (code: string) => {
     setHighlightedCode(code);
     setActiveTab('CHITIET');
@@ -1057,6 +1069,7 @@ export default function App() {
               directives={directives}
               onAddDirective={handleAddDirective}
               onUpdateDirectiveStatus={handleUpdateDirectiveStatus}
+              onUpdateDirective={handleUpdateDirective}
             />
           ) : (
             <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
