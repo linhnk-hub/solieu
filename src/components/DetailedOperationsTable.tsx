@@ -286,39 +286,39 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 z-10">
                 <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-bold text-neutral-700 shadow-2xs">
-                  <th className="py-3 px-3 border-r border-neutral-200 w-20 text-center">TT</th>
+                  <th className="py-3 px-3 border-r border-neutral-200 w-20 text-center hidden sm:table-cell">TT</th>
                   <th className="py-3 px-4 border-r border-neutral-200 min-w-[290px]">
                     Chỉ tiêu
                   </th>
                   <th className="py-3 px-4 text-right border-r border-neutral-200 bg-[#A61C3C]/10 text-[#A61C3C] w-40">
                     Số liệu thực hiện
                   </th>
-                  <th className="py-3 px-4 text-center border-r border-neutral-200 w-32">
+                  <th className="py-3 px-4 text-center border-r border-neutral-200 w-32 hidden sm:table-cell">
                     Ngày số liệu
                   </th>
                   {showPeriodicColumns && (
                     <>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200">
+                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
                         Cuối T7 (31/07)
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200">
+                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
                         Cuối T8 (31/08)
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200">
+                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
                         Cuối T9 (30/09)
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200">
+                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
                         Cuối T10 (31/10)
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200">
+                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
                         Cuối T11 (30/11)
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200 text-neutral-500">
+                      <th className="py-3 px-3 text-right border-r border-neutral-200 text-neutral-500 hidden sm:table-cell">
                         Toàn Tỉnh ({snapshot.reportDate.slice(0, 5)})
                       </th>
                     </>
                   )}
-                  <th className="py-3 px-3 text-center w-20">Sửa</th>
+                  <th className="py-3 px-3 text-center w-20 hidden sm:table-cell">Sửa</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200 text-xs">
@@ -359,7 +359,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                       }`}
                     >
                       {/* Col 1: TT */}
-                      <td className="py-2 px-3 border-r border-neutral-200 font-mono text-center text-[#A61C3C]">
+                      <td className="py-2 px-3 border-r border-neutral-200 font-mono text-center text-[#A61C3C] hidden sm:table-cell">
                         {row.tt}
                       </td>
 
@@ -404,29 +404,29 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                       </td>
 
                       {/* Col 5: Ngày số liệu */}
-                      <td className="py-2 px-4 text-center border-r border-neutral-200 font-mono text-neutral-500 tabular-nums">
+                      <td className="py-2 px-4 text-center border-r border-neutral-200 font-mono text-neutral-500 tabular-nums hidden sm:table-cell">
                         {snapshot.reportDate}
                       </td>
 
                       {/* Optional Real Periodic (T7, T8, T9, T10, T11) & Provincial Columns */}
                       {showPeriodicColumns && (
                         <>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums">
+                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
                             {formatRowCell(m07Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums">
+                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
                             {formatRowCell(m08Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums">
+                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
                             {formatRowCell(m09Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums">
+                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
                             {formatRowCell(m10Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums">
+                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
                             {formatRowCell(m11Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-500 tabular-nums">
+                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-500 tabular-nums hidden sm:table-cell">
                             {row.isPercent
                               ? row.toanTinhText
                               : row.toanTinh.toLocaleString('vi-VN')}
@@ -435,7 +435,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                       )}
 
                       {/* Edit Action */}
-                      <td className="py-2 px-3 text-center">
+                      <td className="py-2 px-3 text-center hidden sm:table-cell">
                         {isEditing ? (
                           <div className="flex items-center justify-center gap-1">
                             <button

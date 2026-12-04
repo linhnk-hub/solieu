@@ -108,7 +108,7 @@ export const WeeklyDateSelector: React.FC<WeeklyDateSelectorProps> = ({
         </button>
 
         {isCalendarOpen && (
-            <div className="absolute left-0 top-full mt-2 w-72 bg-white border border-neutral-200 rounded-xl shadow-xl p-3.5 z-50 space-y-3">
+            <div className="absolute right-0 sm:left-0 sm:right-auto top-full mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white border border-neutral-200 rounded-xl shadow-xl p-3.5 z-50 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"

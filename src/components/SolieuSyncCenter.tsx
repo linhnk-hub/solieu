@@ -391,26 +391,6 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
           <h2 className="text-lg sm:text-xl font-bold text-[#A61C3C] uppercase tabular-nums">
             QUẢN LÝ DỮ LIỆU
           </h2>
-
-          <div className="flex items-center gap-2.5">
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept=".xlsx,.xls,.csv"
-              onChange={(e) => void handleFilesSelected(e)}
-              className="hidden"
-            />
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => fileInputRef.current?.click()}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] disabled:opacity-60 rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{isUploadingFiles ? 'Đang load file...' : 'Load file'}</span>
-            </button>
-          </div>
         </div>
 
         {syncMessage && (
@@ -690,6 +670,26 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                 <h3 className="text-base font-bold text-neutral-900">
                   Cập nhật dữ liệu tự động
                 </h3>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept=".xlsx,.xls,.csv"
+                    onChange={(e) => void handleFilesSelected(e)}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3 py-1.5 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] disabled:opacity-60 rounded-lg transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{isUploadingFiles ? 'Đang load...' : 'Load dữ liệu thủ công'}</span>
+                  </button>
+                </div>
               </div>
 
               <form
