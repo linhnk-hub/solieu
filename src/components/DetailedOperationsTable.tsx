@@ -61,8 +61,8 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
     if (code.startsWith('0000') || code === '1') return 'CANH_BAO';
     if (/^1\d{4}/.test(code) && !code.startsWith('102')) return 'NGUON_VON';
     if (/^(2|31|32|33|34|35)/.test(code) && !code.startsWith('260')) return 'DU_NO';
-    if (/^(36|50|51|60|70)/.test(code)) return 'NO_XAU_XLRR';
-    if (/^8\d{4}/.test(code)) return 'DICH_VU_TAI_CHINH';
+    if (/^(36|4[01]|5[01]|6[02]|70)/.test(code)) return 'NO_XAU_XLRR';
+    if (/^8\d{4}/.test(code) && code !== '830081') return 'DICH_VU_TAI_CHINH';
     return 'KH_TONQUY_NS';
   };
 
