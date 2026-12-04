@@ -308,9 +308,7 @@ export default function App() {
               return;
             }
           }
-          if (cloudDirs.length > 0) {
-            setDirectives(cloudDirs);
-          }
+          setDirectives(cloudDirs);
         },
         (err) => {
           setCloudWarning(formatFirestoreWarning(err));
