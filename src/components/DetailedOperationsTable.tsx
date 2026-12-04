@@ -287,7 +287,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
               <thead className="sticky top-0 z-10">
                 <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-bold text-neutral-700 shadow-2xs">
                   <th className="py-3 px-3 border-r border-neutral-200 w-20 text-center hidden sm:table-cell">TT</th>
-                  <th className="py-3 px-4 border-r border-neutral-200 min-w-[290px]">
+                  <th className="py-3 px-3 border-r border-neutral-200 w-[55%] sm:min-w-[290px] sm:w-auto">
                     Chỉ tiêu
                   </th>
                   <th className="py-3 px-4 text-right border-r border-neutral-200 bg-[#A61C3C]/10 text-[#A61C3C] w-40">
@@ -364,7 +364,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                       </td>
 
                       {/* Col 3: Chỉ Tiêu */}
-                      <td className="py-2 px-4 border-r border-neutral-200">
+                      <td className="py-2 px-3 border-r border-neutral-200 w-[55%] sm:w-auto">
                         <span
                           className={
                             isMajorHeading

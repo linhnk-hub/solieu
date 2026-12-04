@@ -909,10 +909,10 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Inputs: All 8 Indicators */}
-          <div className="lg:col-span-6 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-5 flex flex-col justify-between space-y-4 text-xs">
+          <div className="lg:col-span-6 flex flex-col justify-between space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
               {/* 01. Nguồn vốn */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
                 <label className="block font-medium text-neutral-700">
                   01. Mục tiêu Nguồn vốn (Triệu đ)
                 </label>
@@ -928,7 +928,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 02. Dư nợ */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
                 <label className="block font-medium text-neutral-700">
                   02. Mục tiêu Dư nợ (Triệu đ)
                 </label>
@@ -944,7 +944,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 03. Tỷ lệ nợ xấu */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
                 <label className="block font-medium text-neutral-700">
                   03. Trần Tỷ lệ nợ xấu (%)
                 </label>
@@ -961,7 +961,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 04. Thu dịch vụ */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
                 <label className="block font-medium text-neutral-700">
                   04. Mục tiêu Thu dịch vụ (Triệu đ)
                 </label>
@@ -977,7 +977,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 05. Trích lập dự phòng */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
                 <label className="block font-medium text-neutral-700">
                   05. Mục tiêu Trích lập dự phòng (Triệu đ)
                 </label>
@@ -993,7 +993,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 06. Thu nợ XLRR */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
                 <label className="block font-medium text-neutral-700">
                   06. Mục tiêu Thu nợ XLRR (Triệu đ)
                 </label>
@@ -1009,7 +1009,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 07. CLTC sau TLDP */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
                 <label className="block font-medium text-neutral-700">
                   07. Mục tiêu Tài chính sau TLDP (Triệu đ)
                 </label>
@@ -1025,7 +1025,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 08. Số liệu khách hàng */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1.5">
+              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
                 <label className="block font-medium text-neutral-700">
                   08. Mục tiêu Khách hàng (TG / TV)
                 </label>
