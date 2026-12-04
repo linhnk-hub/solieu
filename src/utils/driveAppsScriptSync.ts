@@ -311,7 +311,7 @@ const callAppsScriptJson = async (
   if (!payload.ok) {
     if ((payload.error || '').toLowerCase().includes('unauthorized')) {
       throw new Error(
-        'Mã kích hoạt đồng bộ chưa khớp với mã bạn đặt trong Google Apps Script. Vui lòng nhập đúng giá trị rồi thử lại.'
+        'Mã kích hoạt cập nhật chưa khớp với mã bạn đặt trong Google Apps Script. Vui lòng nhập đúng giá trị rồi thử lại.'
       );
     }
     throw new Error(payload.error || 'Google Apps Script trả về lỗi khi đọc thư mục SOLIEU.');

@@ -647,13 +647,13 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Đồng bộ dữ liệu tự động + Xem nhanh (total height matches Nhật ký dữ liệu) */}
+          {/* Right Column: Cập nhật dữ liệu tự động + Xem nhanh (total height matches Nhật ký dữ liệu) */}
           <div className="lg:col-span-5 flex flex-col gap-5 h-full">
-            {/* Top Card: Đồng bộ dữ liệu tự động */}
+            {/* Top Card: Cập nhật dữ liệu tự động */}
             <div className="bg-[#F8F9FA] border border-neutral-200 rounded-xl overflow-hidden flex flex-col">
               <div className="px-5 py-4 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2 bg-[#F8F9FA]">
                 <h3 className="text-base font-bold text-neutral-900">
-                  Đồng bộ dữ liệu tự động
+                  Cập nhật dữ liệu tự động
                 </h3>
               </div>
 
@@ -681,7 +681,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-6">
                       <label className="block text-neutral-600 mb-1">
-                        Mã kích hoạt đồng bộ
+                        Mã kích hoạt cập nhật
                       </label>
                       <div className="relative">
                         <KeyRound className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -689,14 +689,14 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                           type={showToken ? 'text' : 'password'}
                           value={apiToken}
                           onChange={(e) => setApiToken(e.target.value)}
-                          placeholder="Nhập mã kích hoạt đồng bộ..."
+                          placeholder="Nhập mã kích hoạt cập nhật..."
                           className="w-full pl-8 pr-9 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
                         />
                         <button
                           type="button"
                           onClick={() => setShowToken(!showToken)}
                           className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                          aria-label="Hiện hoặc ẩn mã kích hoạt đồng bộ"
+                          aria-label="Hiện hoặc ẩn mã kích hoạt cập nhật"
                         >
                           {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
@@ -714,12 +714,12 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                     </div>
 
                     <div className="sm:col-span-3">
-                      <label className="block text-neutral-600 mb-1">Giờ tự đồng bộ</label>
+                      <label className="block text-neutral-600 mb-1">Giờ thực hiện</label>
                       <input
                         type="time"
                         value={localTime}
                         onChange={(e) => setLocalTime(e.target.value)}
-                        className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                        className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
                       />
                     </div>
                   </div>
@@ -732,7 +732,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                         onChange={(e) => setLocalAuto(e.target.checked)}
                         className="accent-[#A61C3C]"
                       />
-                      <span>Tự động đồng bộ toàn bộ file trong thư mục khi mở web và theo giờ hàng ngày</span>
+                      <span>Tự cập nhật dữ liệu khi mở trang và theo giờ</span>
                     </label>
                   </div>
                 </div>
@@ -766,7 +766,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                       className="flex-1 min-w-[180px] py-2 px-4 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Đồng bộ từ Drive ngay</span>
+                      <span>Cập nhật từ Drive</span>
                     </button>
                   )}
                   <button
