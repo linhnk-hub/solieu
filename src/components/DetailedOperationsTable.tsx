@@ -14,6 +14,7 @@ import {
   findMatchingDetailRow,
   ReportingPeriodMode,
 } from '../utils/sldhParserAndAggregator';
+import { formatFxLine } from '../utils/dateUtils';
 
 export type DetailSectionFilter =
   | 'ALL'
@@ -140,7 +141,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
               ·
             </span>
             <span className="text-xs font-mono text-neutral-500 tabular-nums">
-              {snapshot.fxLine.replace(/^\s*·\s*/, '')}
+              {formatFxLine(snapshot.fxLine).replace(/^\s*·\s*/, '')}
             </span>
           </div>
 

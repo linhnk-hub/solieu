@@ -98,3 +98,11 @@ export const getWeekWorkingDays = (monday: Date): Date[] => {
 export const getWeekAllDays = (monday: Date): Date[] => {
   return [0, 1, 2, 3, 4, 5, 6].map((offset) => addDays(monday, offset));
 };
+
+export const formatFxLine = (fxLine: string): string => {
+  if (!fxLine) return '';
+  return fxLine.replace(/\b(\d{4,})\b/g, (match) => {
+    const num = Number(match);
+    return Number.isFinite(num) ? num.toLocaleString('vi-VN') : match;
+  });
+};

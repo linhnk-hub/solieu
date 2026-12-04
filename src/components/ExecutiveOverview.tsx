@@ -13,6 +13,7 @@ import {
   ReportingPeriodMode,
   TomTatRow,
 } from '../utils/sldhParserAndAggregator';
+import { formatFxLine } from '../utils/dateUtils';
 
 interface ExecutiveOverviewProps {
   snapshot: DailySldhSnapshot;
@@ -169,7 +170,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
 
             <div className="flex flex-col sm:items-end gap-0.5 text-xs text-neutral-500">
               <span className="font-mono tabular-nums">
-                {snapshot.fxLine.replace(/^\s*·\s*/, '')}
+                {formatFxLine(snapshot.fxLine).replace(/^\s*·\s*/, '')}
               </span>
               <span>Đơn vị tính: Triệu đồng, %, Khách hàng</span>
             </div>
