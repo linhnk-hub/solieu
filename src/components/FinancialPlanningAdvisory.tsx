@@ -11,6 +11,7 @@ import {
   Plus,
   RotateCcw,
   Sparkles,
+  Trash2,
   TrendingUp,
 } from 'lucide-react';
 import {
@@ -349,6 +350,7 @@ interface FinancialPlanningAdvisoryProps {
   onAddDirective?: (directive: KhanhSonDirective) => void;
   onUpdateDirectiveStatus?: (id: string, status: KhanhSonDirective['status']) => void;
   onUpdateDirective?: (directive: KhanhSonDirective) => void;
+  onDeleteDirective?: (id: string) => void;
 }
 
 interface AiSuggestedDirective {
@@ -368,6 +370,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
   onAddDirective,
   onUpdateDirectiveStatus,
   onUpdateDirective,
+  onDeleteDirective,
 }) => {
   const [localDirectives, setLocalDirectives] = useState<KhanhSonDirective[]>(
     INITIAL_KHANHSON_DIRECTIVES
@@ -1607,9 +1610,9 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   </div>
                 </div>
 
-                <div className="flex flex-row lg:flex-col items-center lg:items-end justify-between gap-3 shrink-0">
+                <div className="flex flex-col lg:flex-col items-start lg:items-end justify-between gap-3 shrink-0">
                   <div className="flex flex-col items-start lg:items-end gap-2">
-                    <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg">
+                    <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg overflow-x-auto max-w-full">
                       {(
                         ['Đang triển khai', 'Đạt tiến độ', 'Cần đôn đốc'] as KhanhSonDirective['status'][]
                       ).map((st) => (
@@ -1647,16 +1650,35 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                     )}
                   </div>
 
-                  {/* Bottom-right action: Sửa */}
-                  <button
-                    type="button"
-                    onClick={() => startEditDirective(dir)}
-                    title="Sửa định hướng"
-                    className="mt-auto px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 hover:border-[#A61C3C] hover:text-[#A61C3C] rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Sửa</span>
-                  </button>
+                  {/* Sửa & Xóa actions */}
+                  <div className="flex items-center gap-2 lg:mt-auto">
+                    <button
+                      type="button"
+                      onClick={() => startEditDirective(dir)}
+                      title="Sửa định hướng"
+                      className="px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 hover:border-[#A61C3C] hover:text-[#A61C3C] rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Sửa</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`Bạn có chắc chắn muốn xóa định hướng "${dir.code}: ${dir.title}" không?`)) {
+                          if (onDeleteDirective) {
+                            onDeleteDirective(dir.id);
+                          } else {
+                            setLocalDirectives((prev) => prev.filter((d) => d.id !== dir.id));
+                          }
+                        }
+                      }}
+                      title="Xóa định hướng"
+                      className="px-3 py-1.5 text-xs font-medium text-[#DC2626] bg-[#DC2626]/10 hover:bg-[#DC2626] hover:text-white rounded-lg inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Xóa</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             );

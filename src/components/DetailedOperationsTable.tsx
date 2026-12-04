@@ -68,11 +68,11 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
   const sectionTabs: { key: DetailSectionFilter; label: string }[] = [
     { key: 'ALL', label: `Tất cả (${snapshot.detailRows.length} dòng)` },
     { key: 'CANH_BAO', label: 'Cảnh báo & Quy mô' },
-    { key: 'NGUON_VON', label: 'A. Nguồn vốn' },
-    { key: 'DU_NO', label: 'B. Dư nợ' },
-    { key: 'NO_XAU_XLRR', label: 'C-H. Nợ xấu & XLRR' },
-    { key: 'DICH_VU_TAI_CHINH', label: 'I-J. Dịch vụ & Tài chính' },
-    { key: 'KH_TONQUY_NS', label: 'K-N. Khách hàng, Quỹ & LĐ' },
+    { key: 'NGUON_VON', label: 'Nguồn vốn' },
+    { key: 'DU_NO', label: 'Dư nợ' },
+    { key: 'NO_XAU_XLRR', label: 'Nợ xấu - XLRR' },
+    { key: 'DICH_VU_TAI_CHINH', label: 'Dịch vụ - Tài chính' },
+    { key: 'KH_TONQUY_NS', label: 'Khách hàng - Chỉ tiêu khác' },
   ];
 
   const filteredRows = snapshot.detailRows.filter((row) => {
@@ -287,10 +287,10 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
               <thead className="sticky top-0 z-10">
                 <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-bold text-neutral-700 shadow-2xs">
                   <th className="py-3 px-3 border-r border-neutral-200 w-20 text-center hidden sm:table-cell">TT</th>
-                  <th className="py-3 px-3 border-r border-neutral-200 w-[55%] sm:min-w-[290px] sm:w-auto">
+                  <th className="py-3 px-3 border-r border-neutral-200 w-[65%] sm:min-w-[290px] sm:w-auto">
                     Chỉ tiêu
                   </th>
-                  <th className="py-3 px-2.5 sm:px-4 text-right border-r border-neutral-200 bg-[#A61C3C]/10 text-[#A61C3C] w-[45%] sm:w-40">
+                  <th className="py-3 px-2.5 sm:px-4 text-right border-r border-neutral-200 bg-[#A61C3C]/10 text-[#A61C3C] w-[35%] sm:w-40">
                     Số liệu thực hiện
                   </th>
                   <th className="py-3 px-4 text-center border-r border-neutral-200 w-32 hidden sm:table-cell">
@@ -364,7 +364,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                       </td>
 
                       {/* Col 3: Chỉ Tiêu */}
-                      <td className="py-2 px-3 border-r border-neutral-200 w-[55%] sm:w-auto">
+                      <td className="py-2 px-3 border-r border-neutral-200 w-[65%] sm:w-auto">
                         <span
                           className={
                             isMajorHeading

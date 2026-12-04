@@ -516,3 +516,13 @@ export const updateDirectiveInFirestore = async (
     handleFirestoreError(error, OperationType.UPDATE, docPath);
   }
 };
+
+export const deleteDirectiveFromFirestore = async (directiveId: string): Promise<void> => {
+  const safeId = sanitizeId(directiveId);
+  const docPath = `directives/${safeId}`;
+  try {
+    await deleteDoc(doc(getActiveDb(), 'directives', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, docPath);
+  }
+};

@@ -39,6 +39,7 @@ import {
 } from './firebase';
 import {
   createDirectiveInFirestore,
+  deleteDirectiveFromFirestore,
   deleteSnapshotFromFirestore,
   initializeWorkspaceAndSeedIfNeeded,
   saveSnapshotToFirestore,
@@ -930,6 +931,15 @@ export default function App() {
     }
   };
 
+  const handleDeleteDirective = (id: string) => {
+    setDirectives((prev) => prev.filter((d) => d.id !== id));
+    if (firebaseUser) {
+      void deleteDirectiveFromFirestore(id).catch((err) =>
+        setCloudWarning(formatFirestoreWarning(err))
+      );
+    }
+  };
+
   const handleJumpToDetailCode = (code: string) => {
     setHighlightedCode(code);
     setActiveTab('CHITIET');
@@ -1371,6 +1381,7 @@ export default function App() {
               onAddDirective={handleAddDirective}
               onUpdateDirectiveStatus={handleUpdateDirectiveStatus}
               onUpdateDirective={handleUpdateDirective}
+              onDeleteDirective={handleDeleteDirective}
             />
           ) : (
             <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
