@@ -273,76 +273,7 @@ const FormattedNumberInput: React.FC<FormattedNumberInputProps> = ({
   );
 };
 
-export const INITIAL_KHANHSON_DIRECTIVES: KhanhSonDirective[] = [
-  {
-    id: 'ks-dir-1',
-    code: 'ĐH-01',
-    codeRef: '10100 & 93102',
-    pillar: 'Nguồn vốn & Hạn mức ĐCVNB',
-    title: 'Khôi phục nguồn vốn huy động & xử lý thiếu hụt hạn mức ĐCV nội bộ VNĐ (-28.324 trđ)',
-    currentDiagnosis:
-      'Nguồn vốn theo cơ chế KH tại 30/11/2026 đạt 607.996 trđ (89,54% KH năm 679.000 trđ), giảm 53.946 trđ so với đầu tháng. Thực hiện ĐCVNB VNĐ đạt 409.176 trđ, thấp hơn hạn mức được giao (437.500 trđ) là -28.324 trđ.',
-    quantitativeTarget:
-      'Huy động tăng ròng tối thiểu +28.500 trđ trong nửa đầu tháng 12 để vượt hạn mức ĐCVNB và phấn đấu tiệm cận mốc 679.000 trđ cuối năm.',
-    actionPlan:
-      'Làm việc trực tiếp với các đơn vị sự nghiệp, Ban QLDA và khách hàng tổ chức trên địa bàn để giữ nguồn tiền gửi thanh toán; đẩy mạnh tiết kiệm dân cư kỳ hạn 6-12 tháng và tiền gửi trực tuyến (hiện đạt 54.309 trđ).',
-    assignedUnit: '',
-    deadline: '',
-    priority: 'Trọng tâm cấp bách',
-    status: 'Cần đôn đốc',
-  },
-  {
-    id: 'ks-dir-2',
-    code: 'ĐH-02',
-    codeRef: '20000 & 000006',
-    pillar: 'Dư nợ tín dụng & Cơ cấu BĐS',
-    title: 'Giải ngân hoàn thành 100% kế hoạch dư nợ năm (còn 3.179 trđ) & rà soát chỉ tiêu dư nợ BĐS KHCN',
-    currentDiagnosis:
-      'Tổng dư nợ đạt 198.821 trđ (vượt KH tháng +3.821 trđ, đạt 125,58% KHTT tháng), chỉ còn thiếu 3.179 trđ so với KH Quý & Năm (202.000 trđ). Tuy nhiên mục cảnh báo ghi nhận Dư nợ BĐS KHCN (6.524 trđ) vượt KH quý (3.000 trđ) là +3.524 trđ.',
-    quantitativeTarget:
-      'Giải ngân ròng +3.200 đến +3.500 trđ vào lĩnh vực Nông nghiệp nông thôn (hiện chiếm 96,56%); không phát sinh tăng thêm dư nợ phân nhóm BĐS KHCN.',
-    actionPlan:
-      'Giao 04 CBTD tập trung giải ngân vốn chăm sóc sầu riêng, nông sản chủ lực địa bàn; rà soát chuẩn hóa lại mã ngành/mục đích vay đối với các khoản vay sửa chữa nhà ở nông thôn (4.047 trđ).',
-    assignedUnit: '',
-    deadline: '',
-    priority: 'Ưu tiên cao',
-    status: 'Đạt tiến độ',
-  },
-  {
-    id: 'ks-dir-3',
-    code: 'ĐH-03',
-    codeRef: '80000 & 83004',
-    pillar: 'Thu dịch vụ & Tài chính CLTC',
-    title: 'Về đích sớm kế hoạch thu dịch vụ năm (còn 182 trđ) & đẩy mạnh thu lãi hoàn thành CLTC tài chính',
-    currentDiagnosis:
-      'Thu dịch vụ đạt 2.142 trđ (100,55% tiến độ, đạt 92,17% KH năm 2.324 trđ). CLTC chưa lương sau TLDP lũy kế 10T đạt 12.696 trđ / KH năm 17.608 trđ (72,10% KH năm, còn thiếu 4.912 trđ của 2 tháng 11-12).',
-    quantitativeTarget:
-      'Thu dịch vụ tháng 12 đạt >= 200 trđ (lũy kế cả năm >= 2.340 trđ, vượt KH năm); CLTC cả năm sau TLDP đạt >= 17.610 trđ, đảm bảo hệ số lương 1,00 cho 11 CBNV.',
-    actionPlan:
-      'Đôn đốc thu lãi tiền vay định kỳ tháng 11 và tháng 12 đạt tỷ lệ thực thu > 99,5%; đẩy mạnh thu dịch vụ bảo hiểm ABIC (Bảo an tín dụng) gắn với đợt giải ngân cuối năm.',
-    assignedUnit: '',
-    deadline: '',
-    priority: 'Trọng tâm cấp bách',
-    status: 'Đang triển khai',
-  },
-  {
-    id: 'ks-dir-4',
-    code: 'ĐH-04',
-    codeRef: '51000 & 36000',
-    pillar: 'Chất lượng tín dụng & Thu XLRR',
-    title: 'Giữ vững tỷ lệ nợ xấu 0,09% & kiểm soát nợ nhóm 2 (779 trđ) không để chuyển nhóm cuối năm',
-    currentDiagnosis:
-      'Đơn vị kiểm soát chất lượng nợ rất tốt: Nợ xấu chỉ 179 trđ (0,09%, thấp hơn nhiều so với trần 0,30%), Thu nợ XLRR đạt 37/35 trđ (105,71% KH năm). Nợ nhóm 2 hiện ở mức 779 trđ (0,39%, đã giảm 268 trđ so với đầu tháng).',
-    quantitativeTarget:
-      'Kéo giảm Nợ nhóm 2 xuống dưới 500 trđ (< 0,25%); giữ tỷ lệ nợ xấu nội bảng dưới 0,10% và thu thêm 5-10 trđ nợ XLRR.',
-    actionPlan:
-      'Theo dõi sát lịch trả nợ gốc/lãi của các hộ vay thuộc 779 trđ nợ nhóm 2 trước ngày 25/12/2026.',
-    assignedUnit: '',
-    deadline: '',
-    priority: 'Theo dõi định kỳ',
-    status: 'Đạt tiến độ',
-  },
-];
+export const INITIAL_KHANHSON_DIRECTIVES: KhanhSonDirective[] = [];
 
 interface FinancialPlanningAdvisoryProps {
   snapshot: DailySldhSnapshot;
@@ -912,10 +843,10 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Inputs: All 8 Indicators */}
-          <div className="lg:col-span-6 flex flex-col justify-between space-y-4 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+          <div className="lg:col-span-6 flex flex-col justify-between space-y-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1">
               {/* 01. Nguồn vốn */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
                 <label className="block font-medium text-neutral-700">
                   01. Mục tiêu Nguồn vốn (Triệu đ)
                 </label>
@@ -931,7 +862,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 02. Dư nợ */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
                 <label className="block font-medium text-neutral-700">
                   02. Mục tiêu Dư nợ (Triệu đ)
                 </label>
@@ -947,7 +878,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 03. Tỷ lệ nợ xấu */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
                 <label className="block font-medium text-neutral-700">
                   03. Trần Tỷ lệ nợ xấu (%)
                 </label>
@@ -964,7 +895,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 04. Thu dịch vụ */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
                 <label className="block font-medium text-neutral-700">
                   04. Mục tiêu Thu dịch vụ (Triệu đ)
                 </label>
@@ -980,7 +911,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 05. Trích lập dự phòng */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
                 <label className="block font-medium text-neutral-700">
                   05. Mục tiêu Trích lập dự phòng (Triệu đ)
                 </label>
@@ -996,7 +927,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 06. Thu nợ XLRR */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
                 <label className="block font-medium text-neutral-700">
                   06. Mục tiêu Thu nợ XLRR (Triệu đ)
                 </label>
@@ -1012,7 +943,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 07. CLTC sau TLDP */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
                 <label className="block font-medium text-neutral-700">
                   07. Mục tiêu Tài chính sau TLDP (Triệu đ)
                 </label>
@@ -1028,7 +959,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 08. Số liệu khách hàng */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1.5">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
                 <label className="block font-medium text-neutral-700">
                   08. Mục tiêu Khách hàng (TG / TV)
                 </label>
@@ -1059,7 +990,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
             </div>
 
-            <div className="p-3.5 bg-white border border-neutral-200 rounded-lg space-y-2">
+            <div className="p-3 bg-white border border-neutral-200/70 rounded-lg space-y-1.5">
               <div className="flex items-center justify-between text-neutral-700">
                 <span className="font-medium">Số ngày làm việc còn lại để hoàn thành mục tiêu:</span>
                 <strong className="font-mono text-[#A61C3C] tabular-nums">{workDaysLeft} ngày</strong>
@@ -1076,11 +1007,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
           </div>
 
           {/* Right Computed Quotas: All 8 Indicators */}
-          <div className="lg:col-span-6 flex flex-col justify-between space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs flex-1">
+          <div className="lg:col-span-6 flex flex-col justify-between space-y-3 lg:border-l lg:border-neutral-200 lg:pl-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs flex-1">
               {/* 01. Nguồn vốn */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1">
-                <div className="text-neutral-500">01. Nguồn vốn cần huy động thêm</div>
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
+                <div className="text-neutral-500 font-medium">01. Nguồn vốn cần huy động thêm</div>
                 <div className="text-base font-bold font-mono text-[#A61C3C] tabular-nums">
                   {nvGap >= 0 ? `+${formatSldhNumber(nvGap)}` : formatSldhNumber(nvGap)} trđ
                 </div>
@@ -1091,8 +1022,8 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 02. Dư nợ */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1">
-                <div className="text-neutral-500">02. Dư nợ cần giải ngân thêm</div>
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
+                <div className="text-neutral-500 font-medium">02. Dư nợ cần giải ngân thêm</div>
                 <div className="text-base font-bold font-mono text-[#0E7C47] tabular-nums">
                   {dnGap >= 0 ? `+${formatSldhNumber(dnGap)}` : formatSldhNumber(dnGap)} trđ
                 </div>
@@ -1103,8 +1034,8 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 03. Tỷ lệ nợ xấu */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1">
-                <div className="text-neutral-500">03. Kiểm soát tỷ lệ nợ xấu</div>
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
+                <div className="text-neutral-500 font-medium">03. Kiểm soát tỷ lệ nợ xấu</div>
                 <div
                   className={`text-base font-bold font-mono tabular-nums ${
                     nxlMargin >= 0 ? 'text-[#0E7C47]' : 'text-[#DC2626]'
@@ -1121,8 +1052,8 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 04. Thu dịch vụ */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1">
-                <div className="text-neutral-500">04. Thu dịch vụ cần thu thêm</div>
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
+                <div className="text-neutral-500 font-medium">04. Thu dịch vụ cần thu thêm</div>
                 <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   {dvGap >= 0 ? `+${formatSldhNumber(dvGap)}` : formatSldhNumber(dvGap)} trđ
                 </div>
@@ -1133,8 +1064,8 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 05. Trích lập dự phòng */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1">
-                <div className="text-neutral-500">05. Trích lập dự phòng còn lại</div>
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
+                <div className="text-neutral-500 font-medium">05. Trích lập dự phòng còn lại</div>
                 <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   {dprrGap >= 0 ? `+${formatSldhNumber(dprrGap)}` : formatSldhNumber(dprrGap)} trđ
                 </div>
@@ -1150,8 +1081,8 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 06. Thu nợ XLRR */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1">
-                <div className="text-neutral-500">06. Thu nợ XLRR so với mục tiêu</div>
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
+                <div className="text-neutral-500 font-medium">06. Thu nợ XLRR so với mục tiêu</div>
                 <div
                   className={`text-base font-bold font-mono tabular-nums ${
                     xlrrGap <= 0 ? 'text-[#0E7C47]' : 'text-[#A61C3C]'
@@ -1171,8 +1102,8 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 07. CLTC sau TLDP */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1">
-                <div className="text-neutral-500">07. CLTC sau TLDP &amp; Hệ số lương</div>
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
+                <div className="text-neutral-500 font-medium">07. CLTC sau TLDP &amp; Hệ số lương</div>
                 <div className="text-base font-bold font-mono text-[#0E7C47] tabular-nums">
                   {tcGap >= 0 ? `+${formatSldhNumber(tcGap)}` : formatSldhNumber(tcGap)} trđ
                 </div>
@@ -1183,8 +1114,8 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 08. Số liệu khách hàng */}
-              <div className="p-3.5 flex flex-col justify-between space-y-1">
-                <div className="text-neutral-500">08. Khách hàng cần phát triển thêm</div>
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
+                <div className="text-neutral-500 font-medium">08. Khách hàng cần phát triển thêm</div>
                 <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   TG: {khtgGap >= 0 ? `+${formatSldhNumber(khtgGap)}` : formatSldhNumber(khtgGap)} · TV:{' '}
                   {khtvGap >= 0 ? `+${formatSldhNumber(khtvGap)}` : formatSldhNumber(khtvGap)}
