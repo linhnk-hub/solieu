@@ -27,6 +27,31 @@ import {
 
 const ARCHIVE_PAGE_SIZE = 15;
 
+const normalizeTimeInput = (raw: string, fallback = '07:30'): string => {
+  const cleaned = raw.trim().replace(/[^\d:]/g, '');
+  if (!cleaned) return fallback;
+  let hh = 0;
+  let mm = 0;
+  if (cleaned.includes(':')) {
+    const [hStr, mStr] = cleaned.split(':');
+    hh = Number(hStr || '0');
+    mm = Number((mStr || '0').slice(0, 2));
+  } else if (cleaned.length <= 2) {
+    hh = Number(cleaned);
+    mm = 0;
+  } else if (cleaned.length === 3) {
+    hh = Number(cleaned.slice(0, 1));
+    mm = Number(cleaned.slice(1, 3));
+  } else {
+    hh = Number(cleaned.slice(0, 2));
+    mm = Number(cleaned.slice(2, 4));
+  }
+  if (Number.isNaN(hh) || Number.isNaN(mm)) return fallback;
+  const clampedH = Math.max(0, Math.min(23, hh));
+  const clampedM = Math.max(0, Math.min(59, mm));
+  return `${String(clampedH).padStart(2, '0')}:${String(clampedM).padStart(2, '0')}`;
+};
+
 export interface SaveConfigResult {
   cloudSaved: boolean;
   errorMessage?: string;
@@ -185,7 +210,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     scriptUrl: scriptUrl.trim(),
     apiToken: apiToken.trim(),
     autoSyncEnabled: localAuto,
-    autoSyncTime: localTime || '07:30',
+    autoSyncTime: normalizeTimeInput(localTime, '07:30'),
     driveFolderPath: localPath.trim() || 'SOLIEU',
   });
 
@@ -679,7 +704,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                    <div className="sm:col-span-6">
+                    <div className="sm:col-span-6 min-w-0">
                       <label className="block text-neutral-600 mb-1">
                         Mã kích hoạt cập nhật
                       </label>
@@ -690,7 +715,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                           value={apiToken}
                           onChange={(e) => setApiToken(e.target.value)}
                           placeholder="Nhập mã kích hoạt cập nhật..."
-                          className="w-full pl-8 pr-9 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                          className="w-full min-w-0 pl-8 pr-9 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
                         />
                         <button
                           type="button"
@@ -703,23 +728,29 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                       </div>
                     </div>
 
-                    <div className="sm:col-span-3">
+                    <div className="sm:col-span-3 min-w-0">
                       <label className="block text-neutral-600 mb-1">Thư mục Drive</label>
                       <input
                         type="text"
                         value={localPath}
                         onChange={(e) => setLocalPath(e.target.value)}
-                        className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
+                        className="w-full min-w-0 px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs"
                       />
                     </div>
 
-                    <div className="sm:col-span-3">
+                    <div className="sm:col-span-3 min-w-0">
                       <label className="block text-neutral-600 mb-1">Giờ thực hiện</label>
                       <input
-                        type="time"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={5}
+                        placeholder="07:30"
                         value={localTime}
-                        onChange={(e) => setLocalTime(e.target.value)}
-                        className="w-full px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
+                        onChange={(e) =>
+                          setLocalTime(e.target.value.replace(/[^\d:]/g, '').slice(0, 5))
+                        }
+                        onBlur={() => setLocalTime((prev) => normalizeTimeInput(prev, '07:30'))}
+                        className="w-full min-w-0 px-3 py-1.5 bg-white border border-neutral-300 rounded-lg font-mono text-xs tabular-nums"
                       />
                     </div>
                   </div>
