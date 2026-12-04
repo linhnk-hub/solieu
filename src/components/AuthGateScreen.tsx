@@ -59,8 +59,8 @@ export const AuthGateScreen: React.FC<AuthGateScreenProps> = ({
       <div className="h-1.5 bg-[#A61C3C]" />
 
       <main className="flex-1 flex items-start justify-center px-6 pt-[22vh] pb-6">
-        <div className="w-full max-w-md bg-white border border-neutral-200 rounded-xl overflow-hidden">
-          <div className="p-8 sm:p-10 space-y-6 flex flex-col items-center">
+        <div className="w-fit mx-auto bg-white border border-neutral-200 rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-2 sm:p-2 space-y-2 flex flex-col items-center">
 
             {activeError && (
               <div className="w-full p-3 bg-[#DC2626]/10 border border-[#DC2626]/30 rounded-lg text-xs text-[#DC2626] font-medium leading-relaxed">
