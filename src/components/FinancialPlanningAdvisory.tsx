@@ -1073,10 +1073,10 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
           </div>
 
           {/* Right Computed Quotas: All 8 Indicators */}
-          <div className="lg:col-span-6 bg-[#F8F9FA] border border-neutral-200 rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div className="lg:col-span-6 flex flex-col justify-between space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs flex-1">
               {/* 01. Nguồn vốn */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
+              <div className="p-3.5 flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">01. Nguồn vốn cần huy động thêm</div>
                 <div className="text-base font-bold font-mono text-[#A61C3C] tabular-nums">
                   {nvGap >= 0 ? `+${formatSldhNumber(nvGap)}` : formatSldhNumber(nvGap)} trđ
@@ -1088,7 +1088,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 02. Dư nợ */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
+              <div className="p-3.5 flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">02. Dư nợ cần giải ngân thêm</div>
                 <div className="text-base font-bold font-mono text-[#0E7C47] tabular-nums">
                   {dnGap >= 0 ? `+${formatSldhNumber(dnGap)}` : formatSldhNumber(dnGap)} trđ
@@ -1100,7 +1100,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 03. Tỷ lệ nợ xấu */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
+              <div className="p-3.5 flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">03. Kiểm soát tỷ lệ nợ xấu</div>
                 <div
                   className={`text-base font-bold font-mono tabular-nums ${
@@ -1118,7 +1118,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 04. Thu dịch vụ */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
+              <div className="p-3.5 flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">04. Thu dịch vụ cần thu thêm</div>
                 <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   {dvGap >= 0 ? `+${formatSldhNumber(dvGap)}` : formatSldhNumber(dvGap)} trđ
@@ -1130,7 +1130,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 05. Trích lập dự phòng */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
+              <div className="p-3.5 flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">05. Trích lập dự phòng còn lại</div>
                 <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   {dprrGap >= 0 ? `+${formatSldhNumber(dprrGap)}` : formatSldhNumber(dprrGap)} trđ
@@ -1147,7 +1147,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 06. Thu nợ XLRR */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
+              <div className="p-3.5 flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">06. Thu nợ XLRR so với mục tiêu</div>
                 <div
                   className={`text-base font-bold font-mono tabular-nums ${
@@ -1168,7 +1168,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 07. CLTC sau TLDP */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
+              <div className="p-3.5 flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">07. CLTC sau TLDP &amp; Hệ số lương</div>
                 <div className="text-base font-bold font-mono text-[#0E7C47] tabular-nums">
                   {tcGap >= 0 ? `+${formatSldhNumber(tcGap)}` : formatSldhNumber(tcGap)} trđ
@@ -1180,7 +1180,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
 
               {/* 08. Số liệu khách hàng */}
-              <div className="p-3.5 bg-white border border-neutral-200 rounded-lg flex flex-col justify-between space-y-1">
+              <div className="p-3.5 flex flex-col justify-between space-y-1">
                 <div className="text-neutral-500">08. Khách hàng cần phát triển thêm</div>
                 <div className="text-base font-bold font-mono text-neutral-900 tabular-nums">
                   TG: {khtgGap >= 0 ? `+${formatSldhNumber(khtgGap)}` : formatSldhNumber(khtgGap)} · TV:{' '}

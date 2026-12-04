@@ -290,7 +290,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                   <th className="py-3 px-3 border-r border-neutral-200 w-[55%] sm:min-w-[290px] sm:w-auto">
                     Chỉ tiêu
                   </th>
-                  <th className="py-3 px-4 text-right border-r border-neutral-200 bg-[#A61C3C]/10 text-[#A61C3C] w-40">
+                  <th className="py-3 px-2.5 sm:px-4 text-right border-r border-neutral-200 bg-[#A61C3C]/10 text-[#A61C3C] w-[45%] sm:w-40">
                     Số liệu thực hiện
                   </th>
                   <th className="py-3 px-4 text-center border-r border-neutral-200 w-32 hidden sm:table-cell">
@@ -382,7 +382,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
 
                       {/* Col 4: Khánh Sơn */}
                       <td
-                        className={`py-2 px-4 text-right border-r border-neutral-200 font-mono tabular-nums bg-[#A61C3C]/[0.03] ${
+                        className={`py-2 px-2.5 sm:px-4 text-right border-r border-neutral-200 font-mono tabular-nums whitespace-nowrap bg-[#A61C3C]/[0.03] ${
                           row.khanhSon < 0
                             ? 'text-[#DC2626] font-semibold'
                             : isMajorHeading
