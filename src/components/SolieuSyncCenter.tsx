@@ -139,6 +139,16 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const calendarPopoverRef = useRef<HTMLDivElement | null>(null);
 
+  const isConfigChanged = useMemo(() => {
+    return (
+      scriptUrl.trim() !== driveSyncConfig.scriptUrl.trim() ||
+      apiToken.trim() !== driveSyncConfig.apiToken.trim() ||
+      localTime.trim() !== driveSyncConfig.autoSyncTime.trim() ||
+      localPath.trim() !== driveSyncConfig.driveFolderPath.trim() ||
+      localAuto !== driveSyncConfig.autoSyncEnabled
+    );
+  }, [scriptUrl, apiToken, localTime, localPath, localAuto, driveSyncConfig]);
+
   useEffect(() => {
     setScriptUrl(driveSyncConfig.scriptUrl);
     setApiToken(driveSyncConfig.apiToken);
@@ -800,13 +810,15 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                       <span>Cập nhật từ Drive</span>
                     </button>
                   )}
-                  <button
-                    type="submit"
-                    disabled={isSavingConfig || isUploadingFiles}
-                    className="px-4 py-2 text-xs font-medium text-neutral-800 bg-white border border-neutral-300 hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
-                  >
-                    {isSavingConfig ? 'Đang lưu...' : 'Lưu cấu hình'}
-                  </button>
+                  {(isConfigChanged || isSavingConfig) && (
+                    <button
+                      type="submit"
+                      disabled={isSavingConfig || isUploadingFiles}
+                      className="px-4 py-2 text-xs font-medium text-neutral-800 bg-white border border-neutral-300 hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
+                    >
+                      {isSavingConfig ? 'Đang lưu...' : 'Lưu cấu hình'}
+                    </button>
+                  )}
                 </div>
               </form>
             </div>

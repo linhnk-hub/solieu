@@ -133,8 +133,10 @@ export default function App() {
   const [directives, setDirectives] = useState<KhanhSonDirective[]>(INITIAL_KHANHSON_DIRECTIVES);
   const [isHydratedFromCloud, setIsHydratedFromCloud] = useState<boolean>(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState<boolean>(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [isExportingType, setIsExportingType] = useState<'excel' | 'pdf' | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [driveSyncConfig, setDriveSyncConfig] = useState<DriveSyncConfig>(() =>
     loadDriveSyncConfig()
@@ -763,6 +765,26 @@ export default function App() {
     };
   }, [isExportMenuOpen]);
 
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(ev.target as Node)) {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    const handleEscape = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setIsMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isMobileMenuOpen]);
+
   if (!authReady) {
     return <AuthGateScreen isCheckingSession />;
   }
@@ -953,8 +975,9 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F8F9FA] text-neutral-900">
       {/* Top Bar */}
       <header className="bg-[#A61C3C] text-white border-b border-[#8C1531]">
-        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-8 px-6 py-4">
-          <div className="flex items-center gap-6 overflow-x-auto">
+        <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-4 px-4 sm:px-6 py-3 sm:py-4">
+          {/* Desktop & Tablet Nav */}
+          <div className="hidden sm:flex items-center gap-6">
             <a
               href="#tongquan"
               onClick={(e) => {
@@ -985,52 +1008,133 @@ export default function App() {
               >
                 Tổng quan
               </a>
-            <a
-              href="#chitiet"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab('CHITIET');
-              }}
-              className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                activeTab === 'CHITIET'
-                  ? 'border-white text-white font-semibold'
-                  : 'border-transparent hover:text-white hover:border-white/50'
-              }`}
-            >
-              Chi tiết
-            </a>
-            <a
-              href="#phantich"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab('PLANNING');
-              }}
-              className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                activeTab === 'PLANNING'
-                  ? 'border-white text-white font-semibold'
-                  : 'border-transparent hover:text-white hover:border-white/50'
-              }`}
-            >
-              Phân tích &amp; kế hoạch
-            </a>
-            <a
-              href="#dulieu"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab('SOLIEU_SYNC');
-              }}
-              className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
-                activeTab === 'SOLIEU_SYNC'
-                  ? 'border-white text-white font-semibold'
-                  : 'border-transparent hover:text-white hover:border-white/50'
-              }`}
-            >
-              Dữ liệu
-            </a>
-          </nav>
+              <a
+                href="#chitiet"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveTab('CHITIET');
+                }}
+                className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                  activeTab === 'CHITIET'
+                    ? 'border-white text-white font-semibold'
+                    : 'border-transparent hover:text-white hover:border-white/50'
+                }`}
+              >
+                Chi tiết
+              </a>
+              <a
+                href="#phantich"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveTab('PLANNING');
+                }}
+                className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                  activeTab === 'PLANNING'
+                    ? 'border-white text-white font-semibold'
+                    : 'border-transparent hover:text-white hover:border-white/50'
+                }`}
+              >
+                Phân tích
+              </a>
+              <a
+                href="#dulieu"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setActiveTab('SOLIEU_SYNC');
+                }}
+                className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                  activeTab === 'SOLIEU_SYNC'
+                    ? 'border-white text-white font-semibold'
+                    : 'border-transparent hover:text-white hover:border-white/50'
+                }`}
+              >
+                Dữ liệu
+              </a>
+            </nav>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Mobile Nav (iPhone / small screens) */}
+          <div className="flex sm:hidden items-center gap-2 relative" ref={mobileMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+              aria-expanded={isMobileMenuOpen}
+              className="flex items-center gap-2 bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg border border-white/20 transition-all cursor-pointer"
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}logo_solieu.png`}
+                alt="SO LIEU"
+                className="h-7 w-7 object-contain shrink-0"
+              />
+              <span className="text-xs font-semibold text-white whitespace-nowrap">
+                {activeTab === 'TOMTAT' && 'Tổng quan'}
+                {activeTab === 'CHITIET' && 'Chi tiết'}
+                {activeTab === 'PLANNING' && 'Phân tích'}
+                {activeTab === 'SOLIEU_SYNC' && 'Dữ liệu'}
+              </span>
+              <ChevronDown className={`w-3.5 h-3.5 text-white/80 transition-transform duration-200 ${isMobileMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {isMobileMenuOpen && (
+              <div className="absolute left-0 top-full mt-2 w-48 bg-white text-neutral-900 border border-neutral-200 rounded-xl shadow-xl py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('TOMTAT');
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className={`w-full px-4 py-2.5 text-left text-xs font-medium flex items-center justify-between transition-colors ${
+                    activeTab === 'TOMTAT' ? 'bg-[#A61C3C]/10 text-[#A61C3C] font-bold' : 'hover:bg-neutral-50 text-neutral-800'
+                  }`}
+                >
+                  <span>Tổng quan</span>
+                  {activeTab === 'TOMTAT' && <span className="w-1.5 h-1.5 rounded-full bg-[#A61C3C]" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('CHITIET');
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className={`w-full px-4 py-2.5 text-left text-xs font-medium flex items-center justify-between transition-colors ${
+                    activeTab === 'CHITIET' ? 'bg-[#A61C3C]/10 text-[#A61C3C] font-bold' : 'hover:bg-neutral-50 text-neutral-800'
+                  }`}
+                >
+                  <span>Chi tiết</span>
+                  {activeTab === 'CHITIET' && <span className="w-1.5 h-1.5 rounded-full bg-[#A61C3C]" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('PLANNING');
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className={`w-full px-4 py-2.5 text-left text-xs font-medium flex items-center justify-between transition-colors ${
+                    activeTab === 'PLANNING' ? 'bg-[#A61C3C]/10 text-[#A61C3C] font-bold' : 'hover:bg-neutral-50 text-neutral-800'
+                  }`}
+                >
+                  <span>Phân tích</span>
+                  {activeTab === 'PLANNING' && <span className="w-1.5 h-1.5 rounded-full bg-[#A61C3C]" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('SOLIEU_SYNC');
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className={`w-full px-4 py-2.5 text-left text-xs font-medium flex items-center justify-between transition-colors ${
+                    activeTab === 'SOLIEU_SYNC' ? 'bg-[#A61C3C]/10 text-[#A61C3C] font-bold' : 'hover:bg-neutral-50 text-neutral-800'
+                  }`}
+                >
+                  <span>Dữ liệu</span>
+                  {activeTab === 'SOLIEU_SYNC' && <span className="w-1.5 h-1.5 rounded-full bg-[#A61C3C]" />}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Desktop & Tablet Actions */}
+          <div className="hidden sm:flex items-center gap-2.5 shrink-0">
             <div className="relative" ref={exportMenuRef}>
               <button
                 type="button"
@@ -1101,6 +1205,75 @@ export default function App() {
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Đăng xuất</span>
+            </button>
+          </div>
+
+          {/* Mobile Actions (Icons for Export & Logout) */}
+          <div className="flex sm:hidden items-center gap-2 shrink-0">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                disabled={!activeSnapshot || isExportingType !== null}
+                aria-label="Xuất file"
+                title="Xuất file"
+                className="p-2 text-[#A61C3C] bg-white hover:bg-neutral-100 disabled:opacity-60 rounded-lg transition-colors inline-flex items-center justify-center cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+              </button>
+
+              {isExportMenuOpen && activeSnapshot && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full mt-2 w-64 bg-white text-neutral-900 border border-neutral-200 rounded-xl shadow-xl py-1.5 z-50"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportExcel()}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-[#F8F9FA] flex items-start gap-3 transition-colors cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 text-[#0E7C47] shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-neutral-900">
+                        Xuất file Excel (.xlsx)
+                      </div>
+                      <div className="text-[11px] font-mono text-neutral-500 truncate">
+                        {exportBaseName}.xlsx
+                      </div>
+                    </div>
+                  </button>
+
+                  <div className="my-1 border-t border-neutral-100" />
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleExportPdf()}
+                    className="w-full px-3.5 py-2.5 text-left hover:bg-[#F8F9FA] flex items-start gap-3 transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4 text-[#A61C3C] shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-neutral-900">
+                        Xuất báo cáo PDF (.pdf)
+                      </div>
+                      <div className="text-[11px] font-mono text-neutral-500 truncate">
+                        {exportBaseName}.pdf
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              aria-label="Đăng xuất"
+              title="Đăng xuất"
+              className="p-2 text-white bg-white/15 hover:bg-white/25 border border-white/25 rounded-lg transition-colors inline-flex items-center justify-center cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
