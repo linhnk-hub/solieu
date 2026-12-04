@@ -746,7 +746,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="w-5 h-5 text-[#A61C3C]" />
             <h2 className="text-lg font-bold text-neutral-900">
-              01. Phân tích nhóm chỉ tiêu cảnh báo sớm
+              01. Nhóm chỉ tiêu cảnh báo sớm
             </h2>
           </div>
           <span className="text-xs font-mono text-neutral-500">Đơn vị tính: Triệu đồng</span>
@@ -816,7 +816,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
           <div className="flex items-center gap-2.5">
             <Calculator className="w-5 h-5 text-[#A61C3C]" />
             <h2 className="text-lg font-bold text-neutral-900">
-              02. Xây dựng kế hoạch &amp; giao khoán định mức
+              02. Xây dựng kế hoạch
             </h2>
           </div>
 
@@ -1150,7 +1150,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
           <div className="flex items-center gap-3">
             <Compass className="w-5 h-5 text-[#A61C3C]" />
             <h2 className="text-lg font-bold text-neutral-900">
-              03. Đề xuất định hướng &amp; giải pháp điều hành trọng tâm
+              03. Giải pháp điều hành
             </h2>
           </div>
 
@@ -1426,7 +1426,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label className="block font-medium text-neutral-700 mb-1.5">
-                        Chẩn đoán từ file SLDH
+                        Ghi nhận từ số liệu
                       </label>
                       <textarea
                         rows={3}

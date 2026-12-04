@@ -1319,7 +1319,7 @@ const buildPdfPlanningContent = (
   const directiveRows: TableCell[][] = [
     [
       { text: 'Định hướng & Trọng tâm điều hành', fontSize: 6.7, bold: true, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.surfaceGray, alignment: 'left' },
-      { text: 'Chẩn đoán từ file SLDH', fontSize: 6.7, bold: true, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.surfaceGray, alignment: 'left' },
+      { text: 'Ghi nhận từ số liệu', fontSize: 6.7, bold: true, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.surfaceGray, alignment: 'left' },
       { text: 'Mục tiêu định lượng', fontSize: 6.7, bold: true, color: PDF_COLORS.green, fillColor: PDF_COLORS.surfaceGray, alignment: 'left' },
       { text: 'Giải pháp điều hành', fontSize: 6.7, bold: true, color: PDF_COLORS.textPrimary, fillColor: PDF_COLORS.surfaceGray, alignment: 'left' },
     ],
@@ -1429,12 +1429,12 @@ const buildPdfPlanningContent = (
     },
     makeBannerBlock('PHÂN TÍCH & KẾ HOẠCH'),
     { text: '', margin: [0, 3, 0, 0] },
-    makeSubHeading('01. Phân tích nhóm chỉ tiêu cảnh báo sớm'),
+    makeSubHeading('01. Nhóm chỉ tiêu cảnh báo sớm'),
     earlyWarningTable,
-    makeSubHeading('02. Xây dựng kế hoạch & giao khoán định mức'),
+    makeSubHeading('02. Xây dựng kế hoạch'),
     quotaTable,
     quotaCallout,
-    makeSubHeading('03. Đề xuất định hướng & giải pháp điều hành trọng tâm'),
+    makeSubHeading('03. Giải pháp điều hành'),
     directivesTable,
   ];
 };
