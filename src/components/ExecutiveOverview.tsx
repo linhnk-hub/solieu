@@ -167,13 +167,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
             <h2 className="text-lg sm:text-xl font-bold text-[#A61C3C] tabular-nums">
               {snapshot.titleLine}
             </h2>
-
-            <div className="flex flex-col sm:items-end gap-0.5 text-xs text-neutral-500">
-              <span className="font-mono tabular-nums">
-                {formatFxLine(snapshot.fxLine).replace(/^\s*·\s*/, '')}
-              </span>
-              <span>Đơn vị tính: Triệu đồng, %, Khách hàng</span>
-            </div>
           </div>
 
           <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center gap-4 text-xs text-neutral-600">
@@ -191,12 +184,25 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
               </strong>
             </span>
             <span aria-hidden="true">·</span>
-            <span>
-              Tỷ trọng Dư nợ NNNT:{' '}
-              <strong className="font-mono text-[#0E7C47] tabular-nums">
-                {formatSldhNumber(getDetailVal('32100', 96.56), 2, true)}
-              </strong>
-            </span>
+            {(() => {
+              const fxFormatted = formatFxLine(snapshot.fxLine);
+              const colonIdx = fxFormatted.indexOf(':');
+              if (colonIdx > 0) {
+                const label = fxFormatted.slice(0, colonIdx + 1);
+                const val = fxFormatted.slice(colonIdx + 1).trim();
+                return (
+                  <span>
+                    {label}{' '}
+                    <strong className="font-mono text-neutral-900 tabular-nums">{val}</strong>
+                  </span>
+                );
+              }
+              return (
+                <strong className="font-mono text-neutral-900 tabular-nums">
+                  {fxFormatted}
+                </strong>
+              );
+            })()}
             <span aria-hidden="true">·</span>
             <span>
               Nhân sự:{' '}
@@ -566,7 +572,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
 
         {/* 8. Số liệu khách hàng */}
         <div className="bg-white border border-neutral-200 hover:border-[#A61C3C]/60 rounded-xl p-5 flex flex-col justify-between transition-colors">
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="text-xs font-medium text-neutral-700">08. Số liệu khách hàng</div>
 
             {/* KH tiền gửi */}
@@ -574,7 +580,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
               onClick={() => onJumpToDetailCode('10200')}
               role="button"
               tabIndex={0}
-              className="space-y-1 pb-2.5 border-b border-neutral-100 hover:text-[#A61C3C] cursor-pointer"
+              className="space-y-1 hover:text-[#A61C3C] cursor-pointer"
             >
               <div className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="font-semibold text-neutral-800">KH tiền gửi</span>
@@ -599,35 +605,35 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                 </div>
               </div>
             </div>
+          </div>
 
-            {/* KH tiền vay */}
-            <div
-              onClick={() => onJumpToDetailCode('26000')}
-              role="button"
-              tabIndex={0}
-              className="space-y-1 hover:text-[#A61C3C] cursor-pointer"
-            >
-              <div className="flex items-baseline justify-between gap-2 text-xs">
-                <span className="font-semibold text-neutral-800">KH tiền vay</span>
-                <span className="font-mono text-[11px] tabular-nums">
-                  {renderDelta(rKhTienVay?.soDauNamAbs ?? 0)} so đầu năm
-                </span>
+          {/* KH tiền vay */}
+          <div
+            onClick={() => onJumpToDetailCode('26000')}
+            role="button"
+            tabIndex={0}
+            className="mt-4 pt-3 border-t border-neutral-100 min-h-[68px] flex flex-col justify-between space-y-1 text-xs hover:text-[#A61C3C] cursor-pointer"
+          >
+            <div className="flex items-baseline justify-between gap-2 text-xs">
+              <span className="font-semibold text-neutral-800">KH tiền vay</span>
+              <span className="font-mono text-[11px] tabular-nums">
+                {renderDelta(rKhTienVay?.soDauNamAbs ?? 0)} so đầu năm
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1 text-[11px] font-mono tabular-nums">
+              <div>
+                <span className="block text-[10px] font-sans text-neutral-400">Giao KH</span>
+                <span className="text-neutral-700">{formatSldhNumber(rKhTienVay?.khNamNay)}</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 text-[11px] font-mono tabular-nums">
-                <div>
-                  <span className="block text-[10px] font-sans text-neutral-400">Giao KH</span>
-                  <span className="text-neutral-700">{formatSldhNumber(rKhTienVay?.khNamNay)}</span>
-                </div>
-                <div>
-                  <span className="block text-[10px] font-sans text-neutral-400">Thực hiện</span>
-                  <strong className="text-neutral-900">{formatSldhNumber(rKhTienVay?.ngayHomNay)}</strong>
-                </div>
-                <div className="text-right">
-                  <span className="block text-[10px] font-sans text-neutral-400">Tỉ lệ TH</span>
-                  <span className={getProgressColorClass(khtvExecPct, expectedYearPct)}>
-                    {formatSldhNumber(khtvExecPct, 2, true)}
-                  </span>
-                </div>
+              <div>
+                <span className="block text-[10px] font-sans text-neutral-400">Thực hiện</span>
+                <strong className="text-neutral-900">{formatSldhNumber(rKhTienVay?.ngayHomNay)}</strong>
+              </div>
+              <div className="text-right">
+                <span className="block text-[10px] font-sans text-neutral-400">Tỉ lệ TH</span>
+                <span className={getProgressColorClass(khtvExecPct, expectedYearPct)}>
+                  {formatSldhNumber(khtvExecPct, 2, true)}
+                </span>
               </div>
             </div>
           </div>
@@ -647,10 +653,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                   rowSpan={2}
                   className="py-3 px-3 text-right border-r border-neutral-200 bg-[#A61C3C]/5 text-[#A61C3C] min-w-[110px]"
                 >
-                  Ngày hôm nay
-                  <div className="text-[10px] font-mono font-normal text-neutral-500">
-                    ({snapshot.reportDate})
-                  </div>
+                  Ngày số liệu
                 </th>
                 <th
                   colSpan={2}
@@ -925,6 +928,9 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
           <h3 className="text-base font-bold text-neutral-900">
             Bảng số liệu cuối tháng
           </h3>
+          <span className="text-xs text-neutral-500">
+            Đơn vị tính: Triệu đồng, %, Khách hàng
+          </span>
         </div>
 
         <div className="overflow-x-auto">
@@ -945,7 +951,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                     <th className="py-3 px-4 border-r border-neutral-200 min-w-[185px]">
                       Chỉ tiêu chuyên môn chính
                     </th>
-                    <th className="py-3 px-3 border-r border-neutral-200">ĐVT</th>
                     <th className="py-3 px-3 text-right border-r border-neutral-200">
                       Đầu năm
                       <div className="text-[10px] font-mono font-normal text-neutral-400">
@@ -1034,9 +1039,6 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                       <tr key={`period-${r.id}`} className="hover:bg-neutral-50/80">
                         <td className="py-2.5 px-4 border-r border-neutral-200 font-semibold text-neutral-900">
                           {r.chiTieuChuyenMon}
-                        </td>
-                        <td className="py-2.5 px-3 border-r border-neutral-200 text-neutral-500">
-                          {r.unit}
                         </td>
                         <td className="py-2.5 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums">
                           {formatSldhNumber(r.thNamTruoc, dec, isPct)}

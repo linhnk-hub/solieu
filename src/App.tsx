@@ -137,6 +137,7 @@ export default function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [isExportingType, setIsExportingType] = useState<'excel' | 'pdf' | null>(null);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileExportMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [driveSyncConfig, setDriveSyncConfig] = useState<DriveSyncConfig>(() =>
@@ -747,7 +748,10 @@ export default function App() {
   useEffect(() => {
     if (!isExportMenuOpen) return;
     const handleOutside = (ev: MouseEvent) => {
-      if (exportMenuRef.current && !exportMenuRef.current.contains(ev.target as Node)) {
+      const target = ev.target as Node;
+      const inDesktop = exportMenuRef.current?.contains(target) ?? false;
+      const inMobile = mobileExportMenuRef.current?.contains(target) ?? false;
+      if (!inDesktop && !inMobile) {
         setIsExportMenuOpen(false);
       }
     };
@@ -903,6 +907,16 @@ export default function App() {
       void createDirectiveInFirestore(firebaseUser.uid, item).catch((err) =>
         setCloudWarning(formatFirestoreWarning(err))
       );
+    }
+  };
+
+  const handleAddDirectivesBatch = (items: KhanhSonDirective[]) => {
+    if (items.length === 0) return;
+    setDirectives((prev) => [...items, ...prev]);
+    if (firebaseUser) {
+      void Promise.all(
+        items.map((item) => createDirectiveInFirestore(firebaseUser.uid, item))
+      ).catch((err) => setCloudWarning(formatFirestoreWarning(err)));
     }
   };
 
@@ -1218,7 +1232,7 @@ export default function App() {
 
           {/* Mobile Actions (Icons for Export & Logout) */}
           <div className="flex sm:hidden items-center gap-2 shrink-0">
-            <div className="relative">
+            <div className="relative" ref={mobileExportMenuRef}>
               <button
                 type="button"
                 onClick={() => setIsExportMenuOpen((prev) => !prev)}
@@ -1377,6 +1391,7 @@ export default function App() {
               snapshot={activeSnapshot}
               directives={directives}
               onAddDirective={handleAddDirective}
+              onAddDirectivesBatch={handleAddDirectivesBatch}
               onUpdateDirectiveStatus={handleUpdateDirectiveStatus}
               onUpdateDirective={handleUpdateDirective}
               onDeleteDirective={handleDeleteDirective}

@@ -279,6 +279,7 @@ interface FinancialPlanningAdvisoryProps {
   snapshot: DailySldhSnapshot;
   directives?: KhanhSonDirective[];
   onAddDirective?: (directive: KhanhSonDirective) => void;
+  onAddDirectivesBatch?: (directives: KhanhSonDirective[]) => void;
   onUpdateDirectiveStatus?: (id: string, status: KhanhSonDirective['status']) => void;
   onUpdateDirective?: (directive: KhanhSonDirective) => void;
   onDeleteDirective?: (id: string) => void;
@@ -295,10 +296,16 @@ interface AiSuggestedDirective {
   deadline: string;
 }
 
+interface AiBatchAnalysisResult {
+  summaryObservation: string;
+  directives: AiSuggestedDirective[];
+}
+
 export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps> = ({
   snapshot,
   directives: externalDirectives,
   onAddDirective,
+  onAddDirectivesBatch,
   onUpdateDirectiveStatus,
   onUpdateDirective,
   onDeleteDirective,
@@ -306,9 +313,15 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
   const [localDirectives, setLocalDirectives] = useState<KhanhSonDirective[]>(
     INITIAL_KHANHSON_DIRECTIVES
   );
-  const directives = externalDirectives && externalDirectives.length > 0 ? externalDirectives : localDirectives;
+  const directives = externalDirectives ?? localDirectives;
 
   const getRow = (stt: number) => snapshot.tomTatRows.find((r) => r.stt === stt);
+  const getDetailRow = (code: string) => {
+    const clean = code.replace(/^0+/, '') || code;
+    return snapshot.detailRows.find(
+      (r) => r.code === code || (r.code.replace(/^0+/, '') || r.code) === clean
+    );
+  };
   const getDetailVal = (code: string, fallback = 0): number => {
     const clean = code.replace(/^0+/, '') || code;
     const found = snapshot.detailRows.find(
@@ -404,11 +417,71 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
   const [isAiSuggestingAdd, setIsAiSuggestingAdd] = useState(false);
   const [aiAddError, setAiAddError] = useState<string | null>(null);
 
+  // Batch AI review state ("AI phân tích số liệu thực hiện")
+  const [isAiAnalyzingBatch, setIsAiAnalyzingBatch] = useState(false);
+  const [aiBatchError, setAiBatchError] = useState<string | null>(null);
+  const [aiBatchPreview, setAiBatchPreview] = useState<{
+    summaryObservation: string;
+    items: Array<AiSuggestedDirective & { selected: boolean }>;
+  } | null>(null);
+
   // Inline edit state ("Sửa")
   const [editingDirectiveId, setEditingDirectiveId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<KhanhSonDirective | null>(null);
   const [isAiSuggestingEdit, setIsAiSuggestingEdit] = useState(false);
   const [aiEditError, setAiEditError] = useState<string | null>(null);
+
+  // Track AI suggestions within session so repeated clicks explore all pillars without looping
+  const lastAiAddTitleRef = useRef<string>('');
+  const lastAiEditTitleRef = useRef<string>('');
+  const sessionSuggestedRef = useRef<Array<{ key?: string; title: string; codeRef: string; pillar: string }>>([]);
+
+  // Early warning & operational detail signals computed dynamically from snapshot
+  const dcvnbDiff = getDetailVal('93102', getDetailVal('000008', 0));
+  const dcvnbActual = getDetailVal('93100', 0);
+  const dcvnbLimit = getDetailVal('93101', 0);
+  const dcvnbViolationDays = Math.round(getDetailVal('0000081', 0));
+  const dcvnbIsWarning = dcvnbDiff < 0;
+
+  const bdsOverQuarter = getDetailVal('000006', 0);
+  const bdsKhcnBal = getDetailVal('353339', getRow(5)?.ngayHomNay ?? 0);
+  const bdsKhcnPlanQ = Math.max(0, bdsKhcnBal - bdsOverQuarter);
+  const bdsSuaChua = getDetailVal('3533514', 0);
+  const bdsMuaNha = getDetailVal('3533515', 0);
+  const bdsIsWarning = bdsOverQuarter > 0;
+
+  const noNhom2PhatSinh = getDetailVal('000002', 0);
+  const noXauPhatSinh = getDetailVal('000003', 0);
+  const totalNoPhatSinh = Math.max(0, noNhom2PhatSinh) + Math.max(0, noXauPhatSinh);
+  const noPhatSinhWarning = totalNoPhatSinh > 0;
+
+  const casaPct = getDetailVal('11100', 0);
+  const casaRow = getDetailRow('11100');
+  const casaProvinceText = casaRow?.toanTinhText
+    ? casaRow.toanTinhText.replace('.', ',')
+    : '16,84%';
+  const vhdKkh = getDetailVal('11000', 0);
+
+  const expectedYearProgressPct = useMemo(() => {
+    const parsed = parseVnDate(snapshot.reportDate);
+    if (!parsed) return 91.5;
+    const start = new Date(parsed.getFullYear(), 0, 1);
+    const end = new Date(parsed.getFullYear(), 11, 31);
+    const elapsedDays = Math.max(1, Math.round((parsed.getTime() - start.getTime()) / 86400000) + 1);
+    const totalDays = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+    return Number(((elapsedDays / totalDays) * 100).toFixed(2));
+  }, [snapshot.reportDate]);
+
+  const expectedQuarterProgressPct = useMemo(() => {
+    const parsed = parseVnDate(snapshot.reportDate);
+    if (!parsed) return 66.67;
+    const qStartMonth = Math.floor(parsed.getMonth() / 3) * 3;
+    const qStart = new Date(parsed.getFullYear(), qStartMonth, 1);
+    const qEnd = new Date(parsed.getFullYear(), qStartMonth + 3, 0);
+    const elapsedDays = Math.max(1, Math.round((parsed.getTime() - qStart.getTime()) / 86400000) + 1);
+    const totalDays = Math.round((qEnd.getTime() - qStart.getTime()) / 86400000) + 1;
+    return Number(((elapsedDays / totalDays) * 100).toFixed(2));
+  }, [snapshot.reportDate]);
 
   const nvGap = targetNv - nvCurrent;
   const dnGap = targetDn - dnCurrent;
@@ -430,187 +503,437 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
     Math.min(1.3, tcPlanYear > 0 ? (targetTc / tcPlanYear) * 1.0 : 1.0).toFixed(2)
   );
 
-  const buildStaticSnapshotAnalysis = (
-    topicHint: string,
-    departmentHint: string
-  ): AiSuggestedDirective => {
-    const getDetail = (code: string) => {
-      const clean = code.replace(/^0+/, '') || code;
-      return snapshot.detailRows.find(
-        (r) => r.code === code || (r.code.replace(/^0+/, '') || r.code) === clean
-      );
-    };
-
+  const buildComprehensiveCandidates = (departmentHint: string) => {
     const rNv = getRow(1);
     const rDn = getRow(3);
     const rNxl = getRow(7);
     const rNn2 = getRow(8);
     const rXlrr = getRow(9);
+    const rDprr = getRow(10);
     const rDv = getRow(11);
     const rTc = getRow(12);
     const rKhtg = getRow(14);
-    const dcvnb = getDetail('93102');
-    const dcvnbTh = getDetail('93100');
-    const dcvnbHm = getDetail('93101');
-    const casa = getDetail('11100');
-    const nplBal = getDetail('50000');
-    const g2Bal = getDetail('36000');
+    const rKhtv = getRow(17);
+
+    const g2Bal = getDetailVal('36000', 779);
+    const xlrrGoc = getDetailVal('60007', 0);
+    const xlrrLai = getDetailVal('60008', 0);
+    const vhdTckt = getDetailVal('12000', 0);
+    const vhdTcktPct = getDetailVal('12110', 0);
+    const tgTrucTuyen = getDetailVal('19100', 0);
+    const dnPhapNhan = getDetailVal('31000', 0);
+    const dnNnntPct = getDetailVal('25002', 0);
+    const tonQuyVnd = getDetailVal('91000', 0);
+    const tonQuyDm = getDetailVal('91001', 0);
+    const dnPerCbtd = getDetailVal('28000', Math.round(dnCurrent / cbtdCount));
 
     const nvGapNow = nvPlanYear - nvCurrent;
     const dnGapNow = dnPlanYear - dnCurrent;
     const dvGapNow = dvPlanYear - dvCurrent;
     const tcGapNow = tcPlanYear - tcCurrent;
+    const xlrrGapNow = xlrrPlanYear - xlrrCurrent;
+    const dprrGapNow = dprrPlanYear - dprrCurrent;
+    const khtgGapNow = khtgPlanYear - khtgCurrent;
+    const khtvGapNow = khtvPlanYear - khtvCurrent;
 
-    const nvPct = rNv?.soKeHoachNamPct ?? (nvPlanYear > 0 ? Number(((nvCurrent / nvPlanYear) * 100).toFixed(2)) : 0);
-    const dnPct = rDn?.soKeHoachNamPct ?? (dnPlanYear > 0 ? Number(((dnCurrent / dnPlanYear) * 100).toFixed(2)) : 0);
-    const dvPct = rDv?.soKeHoachNamPct ?? (dvPlanYear > 0 ? Number(((dvCurrent / dvPlanYear) * 100).toFixed(2)) : 0);
-    const tcPct = rTc?.soKeHoachNamPct ?? (tcPlanYear > 0 ? Number(((tcCurrent / tcPlanYear) * 100).toFixed(2)) : 0);
+    const nvPct =
+      rNv?.soKeHoachNamPct ??
+      (nvPlanYear > 0 ? Number(((nvCurrent / nvPlanYear) * 100).toFixed(2)) : 0);
+    const dnPct =
+      rDn?.soKeHoachNamPct ??
+      (dnPlanYear > 0 ? Number(((dnCurrent / dnPlanYear) * 100).toFixed(2)) : 0);
+    const dvPct =
+      rDv?.soKeHoachNamPct ??
+      (dvPlanYear > 0 ? Number(((dvCurrent / dvPlanYear) * 100).toFixed(2)) : 0);
+    const tcPct =
+      rTc?.soKeHoachNamPct ??
+      (tcPlanYear > 0 ? Number(((tcCurrent / tcPlanYear) * 100).toFixed(2)) : 0);
 
     const parsedDate = parseVnDate(snapshot.reportDate) || new Date();
     const deadlineDate = new Date(parsedDate.getFullYear(), parsedDate.getMonth() + 1, 0);
     const defaultDeadline = formatVnDate(deadlineDate);
 
-    const candidates: Array<{ key: string; score: number; item: AiSuggestedDirective }> = [
+    const candidates: Array<{
+      key: string;
+      keywords: string[];
+      score: number;
+      item: AiSuggestedDirective;
+    }> = [
       {
-        key: 'nguonvon',
-        score: nvGapNow > 0 ? Math.max(10, 100 - nvPct) : 5,
+        key: 'dcvnb_casa',
+        keywords: ['đcvnb', 'casa', 'thanh khoản', 'điều chuyển vốn', 'trực tuyến'],
+        score: dcvnbIsWarning ? 95 : 70,
         item: {
-          title: `Tăng tốc huy động nguồn vốn bù đắp thiếu hụt kế hoạch (${formatSldhNumber(nvGapNow)} trđ)`,
-          codeRef: 'Nguồn vốn',
-          pillar: 'Nguồn vốn & Thanh khoản',
-          currentDiagnosis: `Tại ngày ${snapshot.reportDate}, nguồn vốn đạt ${formatSldhNumber(nvCurrent)} trđ (${formatSldhNumber(nvPct, 2, true)} KH năm ${formatSldhNumber(nvPlanYear)} trđ), chênh lệch đầu tháng ${formatSldhNumber(rNv?.soDauThangAbs ?? 0)} trđ.${dcvnb ? ` Chênh lệch hạn mức ĐCVNB VNĐ hiện ở mức ${formatSldhNumber(dcvnb.khanhSon)} trđ (TH ${formatSldhNumber(dcvnbTh?.khanhSon)} / HM ${formatSldhNumber(dcvnbHm?.khanhSon)} trđ).` : ''}`,
-          quantitativeTarget: `Phấn đấu huy động tăng ròng tối thiểu +${formatSldhNumber(Math.max(0, Math.round(nvGapNow / 2)))} đến +${formatSldhNumber(Math.max(0, nvGapNow))} trđ để nâng tỷ lệ hoàn thành KH năm vượt 95%; duy trì tỷ lệ CASA quanh mức ${casa?.khanhSonText || '31,72%'}.`,
-          actionPlan: `Rà soát danh sách khách hàng tiền gửi lớn (${formatSldhNumber(rKhtg?.ngayHomNay)} KH), giữ vững nguồn tiền gửi thanh toán từ đơn vị hành chính sự nghiệp và đẩy mạnh gửi tiết kiệm kỳ hạn 6–12 tháng trên kênh số.`,
-          assignedUnit: departmentHint || 'Phòng KH',
+          title: dcvnbIsWarning
+            ? `Cân đối nguồn vốn khắc phục âm hạn mức ĐCVNB VNĐ (${formatSldhNumber(dcvnbDiff)} trđ) & giữ vững CASA`
+            : `Tối ưu hóa tỷ lệ CASA (${formatSldhNumber(casaPct, 2, true)}) & tiền gửi trực tuyến ổn định hạn mức ĐCVNB`,
+          codeRef: 'ĐCVNB & CASA',
+          pillar: 'Nguồn vốn & Hạn mức ĐCVNB',
+          currentDiagnosis: `Tại ${snapshot.reportDate}, thực hiện ĐCVNB VNĐ đạt ${formatSldhNumber(dcvnbActual)} trđ so với hạn mức giao ${formatSldhNumber(dcvnbLimit)} trđ (chênh lệch ${formatSldhNumber(dcvnbDiff)} trđ); tỷ lệ CASA đạt ${formatSldhNumber(casaPct, 2, true)} (${formatSldhNumber(vhdKkh)} trđ) và tiền gửi trực tuyến đạt ${formatSldhNumber(tgTrucTuyen)} trđ.`,
+          quantitativeTarget: `Đưa chênh lệch ĐCVNB VNĐ về >= 0 trđ (bù đắp ${formatSldhNumber(Math.abs(dcvnbDiff))} trđ), duy trì tỷ lệ CASA trên 30% và tăng tiền gửi trực tuyến tối thiểu +10%.`,
+          actionPlan: `Đẩy mạnh huy động tiền gửi không kỳ hạn từ tài khoản thanh toán dân cư, hộ kinh doanh và tổ chức; khuyến khích khách hàng chuyển dịch sang gửi tiết kiệm trực tuyến trên Agribank Plus.`,
+          assignedUnit: departmentHint || 'Phòng KTNQ',
           deadline: defaultDeadline,
         },
       },
       {
         key: 'taichinh',
-        score: tcGapNow > 0 ? Math.max(10, 100 - tcPct) : 4,
+        keywords: ['tài chính', 'cltc', 'thu lãi', 'chi phí', 'chênh lệch thu chi'],
+        score: tcGapNow > 0 ? Math.max(20, 100 - tcPct + (expectedYearProgressPct - tcPct)) : 25,
         item: {
-          title: `Đẩy mạnh thu lãi & tối ưu chi phí để hoàn thành CLTC sau TLDP (${formatSldhNumber(tcCurrent)} / ${formatSldhNumber(tcPlanYear)} trđ)`,
+          title: `Đẩy mạnh thu lãi & tối ưu chi phí hoàn thành CLTC sau TLDP (${formatSldhNumber(tcCurrent)} / ${formatSldhNumber(tcPlanYear)} trđ)`,
           codeRef: 'Tài chính',
           pillar: 'Hiệu quả tài chính CLTC',
-          currentDiagnosis: `Lũy kế đến ${snapshot.reportDate}, chênh lệch thu chi sau trích lập dự phòng đạt ${formatSldhNumber(tcCurrent)} trđ, hoàn thành ${formatSldhNumber(tcPct, 2, true)} KH năm (${formatSldhNumber(tcPlanYear)} trđ), còn cần tăng thêm ${formatSldhNumber(Math.max(0, tcGapNow))} trđ.`,
-          quantitativeTarget: `Hoàn thành >= 100% chỉ tiêu tài chính (${formatSldhNumber(tcPlanYear)} trđ), đảm bảo thu lãi thực thu đạt > 99% lãi phải thu phát sinh trong kỳ.`,
-          actionPlan: `Phối hợp thu hồi kịp thời lãi đến hạn các khoản vay nông nghiệp và bán lẻ, kết hợp kiểm soát chi phí huy động vốn bằng cách gia tăng tỷ trọng tiền gửi không kỳ hạn.`,
+          currentDiagnosis: `Lũy kế đến ${snapshot.reportDate}, CLTC sau TLDP đạt ${formatSldhNumber(tcCurrent)} trđ, hoàn thành ${formatSldhNumber(tcPct, 2, true)} KH năm (${formatSldhNumber(tcPlanYear)} trđ), chậm hơn tiến độ thời gian (${formatSldhNumber(expectedYearProgressPct, 2, true)}); còn thiếu ${formatSldhNumber(Math.max(0, tcGapNow))} trđ.`,
+          quantitativeTarget: `Hoàn thành >= 100% chỉ tiêu tài chính (${formatSldhNumber(tcPlanYear)} trđ), đảm bảo tỷ lệ thu lãi thực thu đạt > 99% lãi phải thu phát sinh trong kỳ.`,
+          actionPlan: `Rà soát thu hồi kịp thời lãi đến hạn của các khoản vay nông nghiệp và bán lẻ, tiết giảm chi phí quản lý không thiết yếu và giữ tỷ trọng vốn KKH giá rẻ để nới biên lãi ròng.`,
           assignedUnit: departmentHint || 'Phòng KTNQ',
           deadline: defaultDeadline,
         },
       },
       {
         key: 'duno',
-        score: dnGapNow > 0 ? Math.max(8, 100 - dnPct) : 3,
+        keywords: ['dư nợ', 'tín dụng', 'giải ngân', 'pháp nhân'],
+        score: dnGapNow > 0 ? Math.max(18, 100 - dnPct + (expectedYearProgressPct - dnPct)) : 20,
         item: {
           title: `Giải ngân tín dụng trọng tâm hoàn thành KH dư nợ (${formatSldhNumber(dnCurrent)} / ${formatSldhNumber(dnPlanYear)} trđ)`,
           codeRef: 'Dư nợ',
           pillar: 'Tăng trưởng tín dụng',
-          currentDiagnosis: `Tổng dư nợ tại ${snapshot.reportDate} đạt ${formatSldhNumber(dnCurrent)} trđ (${formatSldhNumber(dnPct, 2, true)} KH năm), tăng/giảm ${formatSldhNumber(rDn?.soDauThangAbs ?? 0)} trđ so với đầu tháng; còn thiếu ${formatSldhNumber(Math.max(0, dnGapNow))} trđ so với KH năm.`,
-          quantitativeTarget: `Giải ngân ròng thêm tối thiểu +${formatSldhNumber(Math.max(500, dnGapNow))} trđ vào phân khúc nông nghiệp nông thôn và khách hàng bán lẻ an toàn.`,
-          actionPlan: `Tập trung thẩm định nhanh các hồ sơ vay vốn sản xuất nông nghiệp chủ lực trên địa bàn, đảm bảo tăng trưởng đi đôi với kiểm soát chuẩn hóa mục đích sử dụng vốn.`,
+          currentDiagnosis: `Tổng dư nợ tại ${snapshot.reportDate} đạt ${formatSldhNumber(dnCurrent)} trđ (${formatSldhNumber(dnPct, 2, true)} KH năm, còn thiếu ${formatSldhNumber(Math.max(0, dnGapNow))} trđ); dư nợ NNNT chiếm ${formatSldhNumber(dnNnntPct, 2, true)}, trong khi dư nợ KH pháp nhân đang ở mức ${formatSldhNumber(dnPhapNhan)} trđ.`,
+          quantitativeTarget: `Giải ngân ròng thêm +${formatSldhNumber(Math.max(500, dnGapNow))} trđ (bình quân ${formatSldhNumber(Math.max(100, Math.round(Math.max(0, dnGapNow) / cbtdCount)))} trđ/CBTD) và tiếp cận ít nhất 1–2 khách hàng pháp nhân/HTX mới.`,
+          actionPlan: `Tổ Tín dụng tập trung thẩm định nhanh hồ sơ vay vốn sản xuất nông nghiệp chủ lực trên địa bàn, kết hợp mở rộng cho vay hộ kinh doanh, doanh nghiệp vừa và nhỏ gắn kiểm soát mục đích sử dụng vốn.`,
           assignedUnit: departmentHint || 'Phòng KH',
           deadline: defaultDeadline,
         },
       },
       {
-        key: 'dichvu',
-        score: dvGapNow > 0 ? Math.max(6, 100 - dvPct) : 2,
+        key: 'bds_khcn',
+        keywords: ['bđs', 'bất động sản', 'khcn', 'sửa chữa nhà', 'mua nhà'],
+        score: bdsIsWarning ? 92 : 42,
         item: {
-          title: `Thúc đẩy thu dịch vụ phấn đấu hoàn thành vượt KH năm (${formatSldhNumber(dvCurrent)} / ${formatSldhNumber(dvPlanYear)} trđ)`,
-          codeRef: 'Dịch vụ',
-          pillar: 'Thu dịch vụ & Ngân hàng số',
-          currentDiagnosis: `Thu dịch vụ tại ${snapshot.reportDate} đạt ${formatSldhNumber(dvCurrent)} trđ (${formatSldhNumber(dvPct, 2, true)} KH năm ${formatSldhNumber(dvPlanYear)} trđ), còn thiếu ${formatSldhNumber(Math.max(0, dvGapNow))} trđ để cán đích kế hoạch.`,
-          quantitativeTarget: `Thu dịch vụ bổ sung tối thiểu +${formatSldhNumber(Math.max(50, dvGapNow))} trđ thông qua thanh toán không dùng tiền mặt, thu phí thẻ, Agribank Plus và bảo hiểm ABIC.`,
-          actionPlan: `Gắn chỉ tiêu bán chéo dịch vụ ngân hàng điện tử và bảo hiểm tín dụng vào từng hồ sơ giải ngân mới; vận động toàn thể CBNV giới thiệu khách hàng mở tài khoản thanh toán.`,
-          assignedUnit: departmentHint || 'Toàn thể CBNV',
+          title: bdsIsWarning
+            ? `Kiểm soát cơ cấu dư nợ BĐS KHCN đang vượt KH Quý (+${formatSldhNumber(bdsOverQuarter)} trđ)`
+            : `Điều tiết danh mục cho vay BĐS KHCN (${formatSldhNumber(bdsKhcnBal)} trđ) trong hạn mức KH Quý`,
+          codeRef: 'BĐS KHCN',
+          pillar: 'Cơ cấu danh mục tín dụng',
+          currentDiagnosis: `Dư nợ BĐS KHCN tại ${snapshot.reportDate} đạt ${formatSldhNumber(bdsKhcnBal)} trđ (sửa chữa nhà ${formatSldhNumber(bdsSuaChua)} trđ, mua nhà đất ${formatSldhNumber(bdsMuaNha)} trđ), ${bdsIsWarning ? `vượt +${formatSldhNumber(bdsOverQuarter)} trđ so với KH Quý (${formatSldhNumber(bdsKhcnPlanQ)} trđ)` : 'đang nằm trong giới hạn KH Quý'}.`,
+          quantitativeTarget: `Kiềm chế dư nợ BĐS KHCN không phát sinh vượt thêm; chuyển dịch ít nhất ${formatSldhNumber(Math.max(500, bdsOverQuarter))} trđ tăng trưởng mới sang phân khúc sản xuất kinh doanh và nông nghiệp.`,
+          actionPlan: `Tạm ưu tiên phân bổ nguồn giải ngân cho vay phục vụ sản xuất nông nghiệp, tiểu thủ công nghiệp; chỉ giải ngân mới BĐS KHCN tương ứng với phần dư nợ gốc BĐS thu hồi được trong kỳ.`,
+          assignedUnit: departmentHint || 'BGĐ',
+          deadline: defaultDeadline,
+        },
+      },
+      {
+        key: 'nguonvon',
+        keywords: ['nguồn vốn', 'huy động', 'tiền gửi', 'vhđ', 'tckt'],
+        score: nvGapNow > 0 ? Math.max(16, 100 - nvPct + (expectedYearProgressPct - nvPct)) : 18,
+        item: {
+          title: `Tăng tốc huy động nguồn vốn (${formatSldhNumber(nvCurrent)} / ${formatSldhNumber(nvPlanYear)} trđ) & mở rộng VHĐ TCKT`,
+          codeRef: 'Nguồn vốn',
+          pillar: 'Huy động nguồn vốn',
+          currentDiagnosis: `Tại ${snapshot.reportDate}, nguồn vốn đạt ${formatSldhNumber(nvCurrent)} trđ (${formatSldhNumber(nvPct, 2, true)} KH năm, thiếu ${formatSldhNumber(Math.max(0, nvGapNow))} trđ), biến động đầu tháng ${formatSldhNumber(rNv?.soDauThangAbs ?? 0)} trđ; tỷ trọng VHĐ tổ chức kinh tế mới đạt ${formatSldhNumber(vhdTcktPct, 2, true)} (${formatSldhNumber(vhdTckt)} trđ).`,
+          quantitativeTarget: `Huy động tăng ròng tối thiểu +${formatSldhNumber(Math.max(1000, Math.round(nvGapNow / 2)))} đến +${formatSldhNumber(Math.max(1000, nvGapNow))} trđ, đưa tỷ lệ hoàn thành KH năm vượt 95% và nâng VHĐ TCKT lên trên 7%.`,
+          actionPlan: `Rà soát danh sách khách hàng tiền gửi sắp đáo hạn để chăm sóc tái tục; phối hợp cơ quan hành chính sự nghiệp, trường học, doanh nghiệp địa phương thu hút nguồn tiền gửi thanh toán và có kỳ hạn.`,
+          assignedUnit: departmentHint || 'Phòng KH',
           deadline: defaultDeadline,
         },
       },
       {
         key: 'chatluong',
-        score: (rNxl?.ngayHomNay ?? 0) > 0.2 ? 25 : 4,
+        keywords: ['nợ xấu', 'nhóm 2', 'chất lượng tín dụng', 'npl'],
+        score: (rNxl?.ngayHomNay ?? 0) > 0.2 || g2Bal > 500 ? 78 : 48,
         item: {
-          title: `Kiểm soát chặt chất lượng tín dụng, giữ tỷ lệ nợ xấu ${formatSldhNumber(rNxl?.ngayHomNay, 2, true)} & xử lý nợ nhóm 2`,
-          codeRef: 'Nợ xấu',
+          title: `Kiểm soát chặt tỷ lệ nợ xấu (${formatSldhNumber(rNxl?.ngayHomNay, 2, true)}) & kéo giảm nợ nhóm 2 (${formatSldhNumber(g2Bal)} trđ)`,
+          codeRef: 'Nợ xấu - Nhóm 2',
           pillar: 'Chất lượng tín dụng',
-          currentDiagnosis: `Tại ${snapshot.reportDate}, tỷ lệ nợ xấu ở mức ${formatSldhNumber(rNxl?.ngayHomNay, 2, true)} (${formatSldhNumber(nplBal?.khanhSon)} trđ), nợ nhóm 2 ở mức ${formatSldhNumber(rNn2?.ngayHomNay, 2, true)} (${formatSldhNumber(g2Bal?.khanhSon)} trđ) và thu nợ XLRR đạt ${formatSldhNumber(rXlrr?.ngayHomNay)} trđ.`,
-          quantitativeTarget: `Giữ tỷ lệ nợ xấu nội bảng ổn định dưới mức trần KH ${formatSldhNumber(rNxl?.khNamNay ?? 0.3, 2, true)} và kéo giảm dư nợ nhóm 2 tối thiểu 20% trong kỳ.`,
-          actionPlan: `Rà soát, đôn đốc khách hàng có dư nợ nhóm 2 trước kỳ trả nợ định kỳ; lập phương án thu hồi nợ XLRR gắn trách nhiệm từng cán bộ phụ trách địa bàn.`,
+          currentDiagnosis: `Tại ${snapshot.reportDate}, tỷ lệ nợ xấu nội bảng ở mức ${formatSldhNumber(rNxl?.ngayHomNay, 2, true)} (${formatSldhNumber(getDetailVal('50000', 0))} trđ) so với trần KH ${formatSldhNumber(nxlPlanYear, 2, true)}; tuy nhiên dư nợ nhóm 2 còn ${formatSldhNumber(g2Bal)} trđ (${formatSldhNumber(rNn2?.ngayHomNay, 2, true)}), tiềm ẩn rủi ro chuyển nhóm.`,
+          quantitativeTarget: `Giữ vững tỷ lệ nợ xấu <= ${formatSldhNumber(nxlPlanYear, 2, true)} và kéo giảm dư nợ nhóm 2 xuống dưới ${formatSldhNumber(Math.round(g2Bal * 0.75))} trđ (-25%), không để phát sinh nợ xấu mới từ 500 trđ.`,
+          actionPlan: `Lập danh sách cảnh báo sớm các khoản vay đến hạn và khách hàng nhóm 2 theo từng CBTD; thực hiện đôn đốc thu nợ trước hạn 15 ngày và cơ cấu lại kỳ hạn trả nợ phù hợp chu kỳ thu hoạch.`,
           assignedUnit: departmentHint || 'BGĐ',
           deadline: defaultDeadline,
         },
       },
+      {
+        key: 'dichvu',
+        keywords: ['dịch vụ', 'ngân hàng số', 'abic', 'bán chéo', 'thẻ'],
+        score: dvGapNow > 0 ? Math.max(15, 100 - dvPct) : 35,
+        item: {
+          title: `Thúc đẩy thu dịch vụ (${formatSldhNumber(dvCurrent)} / ${formatSldhNumber(dvPlanYear)} trđ) gắn ngân hàng số & ABIC`,
+          codeRef: 'Dịch vụ',
+          pillar: 'Thu dịch vụ & Ngân hàng số',
+          currentDiagnosis: `Thu dịch vụ lũy kế đến ${snapshot.reportDate} đạt ${formatSldhNumber(dvCurrent)} trđ (${formatSldhNumber(dvPct, 2, true)} KH năm ${formatSldhNumber(dvPlanYear)} trđ), còn cần thu thêm ${formatSldhNumber(Math.max(0, dvGapNow))} trđ để cán đích kế hoạch năm.`,
+          quantitativeTarget: `Hoàn thành vượt mức >= 100% KH thu dịch vụ (thu bổ sung tối thiểu +${formatSldhNumber(Math.max(50, dvGapNow))} trđ), bình quân ${formatSldhNumber(Math.max(5, Math.round(Math.max(50, dvGapNow) / staffCount)))} trđ/CBNV.`,
+          actionPlan: `Gắn chỉ tiêu giao khoán bán chéo dịch vụ Agribank Plus, thẻ Lộc Việt, bảo hiểm ABIC và thanh toán QR cho từng CBNV giao dịch và CBTD trên từng hồ sơ giải ngân mới.`,
+          assignedUnit: departmentHint || 'Toàn thể CBNV',
+          deadline: defaultDeadline,
+        },
+      },
+      {
+        key: 'xlrr_dprr',
+        keywords: ['xlrr', 'xử lý rủi ro', 'dự phòng', 'dprr', 'thu hồi'],
+        score: xlrrGapNow > 0 ? 74 : 45,
+        item: {
+          title: `Tăng cường thu nợ XLRR (${formatSldhNumber(xlrrCurrent)} trđ) & cân đối trích lập DPRR`,
+          codeRef: 'Thu nợ XLRR & DPRR',
+          pillar: 'Thu hồi nợ XLRR & Dự phòng',
+          currentDiagnosis: `Thu nợ sau XLRR đạt ${formatSldhNumber(xlrrCurrent)} trđ (gốc ${formatSldhNumber(xlrrGoc)} trđ, lãi ${formatSldhNumber(xlrrLai)} trđ) so với KH năm ${formatSldhNumber(xlrrPlanYear)} trđ; trích lập dự phòng rủi ro hiện đạt ${formatSldhNumber(dprrCurrent)} trđ / KH ${formatSldhNumber(dprrPlanYear)} trđ.`,
+          quantitativeTarget: `${xlrrGapNow > 0 ? `Thu thêm tối thiểu +${formatSldhNumber(xlrrGapNow)} trđ hoàn thành KH XLRR` : `Duy trì thu vượt KH XLRR lên mức >= ${formatSldhNumber(xlrrCurrent + 15)} trđ`} và kiểm soát chi phí trích lập DPRR không vượt ${formatSldhNumber(Math.max(dprrCurrent, dprrPlanYear))} trđ.`,
+          actionPlan: `Rà soát toàn bộ hồ sơ nợ đã XLRR còn khả năng thu hồi, phối hợp chính quyền địa phương đôn đốc khách hàng trả dần từng phần gắn với kiểm soát chặt nợ quá hạn phát sinh để giảm áp lực trích lập DPRR.`,
+          assignedUnit: departmentHint || 'Phòng KH',
+          deadline: defaultDeadline,
+        },
+      },
+      {
+        key: 'khachhang',
+        keywords: ['khách hàng', 'khtg', 'khtv', 'tiền gửi', 'tiền vay'],
+        score: khtgGapNow > 0 || khtvGapNow > 0 ? 64 : 38,
+        item: {
+          title: `Phát triển khách hàng tiền gửi (${formatSldhNumber(rKhtg?.ngayHomNay)}) & khách hàng tiền vay (${formatSldhNumber(rKhtv?.ngayHomNay)})`,
+          codeRef: 'Khách hàng',
+          pillar: 'Phát triển nền khách hàng',
+          currentDiagnosis: `Tại ${snapshot.reportDate}, Chi nhánh quản lý ${formatSldhNumber(khtgCurrent)} KH tiền gửi (KH năm: ${formatSldhNumber(khtgPlanYear)}) và ${formatSldhNumber(khtvCurrent)} KH tiền vay (KH năm: ${formatSldhNumber(khtvPlanYear)}, biến động đầu năm ${formatSldhNumber(rKhtv?.soDauNamAbs ?? 0)} KH).`,
+          quantitativeTarget: `Phát triển ròng thêm tối thiểu +${formatSldhNumber(Math.max(20, khtvGapNow))} KH tiền vay (${formatSldhNumber(Math.max(5, Math.ceil(Math.max(20, khtvGapNow) / cbtdCount)))} KH/CBTD) và +${formatSldhNumber(Math.max(50, khtgGapNow))} KH tiền gửi mới.`,
+          actionPlan: `Triển khai mở tài khoản gắn chi trả lương, trợ cấp xã hội và tổ vay vốn hội nông dân/hội phụ nữ tại các xã; đẩy mạnh tiếp thị trọn gói sản phẩm tiền gửi + vay tiêu dùng cho khách hàng trẻ.`,
+          assignedUnit: departmentHint || 'Đoàn TN',
+          deadline: defaultDeadline,
+        },
+      },
+      {
+        key: 'nangsuat_tonquy',
+        keywords: ['năng suất', 'tồn quỹ', 'cbtd', 'cbnv', 'nhân sự', 'định mức'],
+        score: 40,
+        item: {
+          title: `Nâng cao năng suất bình quân CBTD (${formatSldhNumber(dnPerCbtd)} trđ/CBTD) & tối ưu định mức tồn quỹ`,
+          codeRef: 'Nhân sự & Tồn quỹ',
+          pillar: 'Năng suất & Quản trị quỹ',
+          currentDiagnosis: `Với ${staffCount} lao động (${String(cbtdCount).padStart(2, '0')} CBTD), dư nợ bình quân đạt ${formatSldhNumber(dnPerCbtd)} trđ/CBTD; tồn quỹ tiền mặt VNĐ tại ${snapshot.reportDate} là ${formatSldhNumber(tonQuyVnd)} trđ so với định mức ${formatSldhNumber(tonQuyDm)} trđ.`,
+          quantitativeTarget: `Nâng dư nợ bình quân lên >= ${formatSldhNumber(Math.round(Math.max(targetDn, dnPlanYear) / cbtdCount))} trđ/CBTD và duy trì tồn quỹ tiền mặt cuối ngày bình quân quanh mức 40–60% định mức giao để tối ưu nguồn vốn sinh lời.`,
+          actionPlan: `Phân công địa bàn tín dụng cân đối theo khối lượng hồ sơ, chuẩn hóa quy trình xét duyệt rút ngắn thời gian giải ngân; điều hòa tiếp/nộp quỹ tiền mặt hợp lý theo nhu cầu chi trả thực tế từng ngày.`,
+          assignedUnit: departmentHint || 'Chi bộ',
+          deadline: defaultDeadline,
+        },
+      },
+    ];
+
+    return candidates;
+  };
+
+  const isDuplicateCandidate = (
+    c: { key: string; keywords: string[]; item: AiSuggestedDirective },
+    excludedList: Array<{ key?: string; title: string; codeRef?: string; pillar?: string }>
+  ) => {
+    const cCode = c.item.codeRef.toLowerCase();
+    const cPillar = c.item.pillar.toLowerCase();
+    const cTitle = c.item.title.toLowerCase();
+
+    return excludedList.some((ex) => {
+      if (ex.key && ex.key === c.key) return true;
+      const exTitle = (ex.title || '').toLowerCase();
+      const exCode = (ex.codeRef || '').toLowerCase();
+      const exPillar = (ex.pillar || '').toLowerCase();
+      if (exTitle === cTitle) return true;
+      if (exCode && exCode === cCode) return true;
+      if (exPillar && exPillar === cPillar) return true;
+      return c.keywords.some((kw) => exTitle.includes(kw) || exCode.includes(kw));
+    });
+  };
+
+  const buildStaticSnapshotAnalysis = (
+    topicHint: string,
+    departmentHint: string
+  ): AiSuggestedDirective & { _candidateKey?: string } => {
+    const candidates = buildComprehensiveCandidates(departmentHint);
+    const excludedList = [
+      ...directives.map((d) => ({ title: d.title, codeRef: d.codeRef, pillar: d.pillar })),
+      ...sessionSuggestedRef.current,
     ];
 
     const hintLower = topicHint.trim().toLowerCase();
     if (hintLower) {
       const matched = candidates.find(
         (c) =>
-          (hintLower.includes('vốn') && c.key === 'nguonvon') ||
-          (hintLower.includes('nợ xấu') && c.key === 'chatluong') ||
-          (hintLower.includes('dư nợ') && c.key === 'duno') ||
-          (hintLower.includes('dịch vụ') && c.key === 'dichvu') ||
-          (hintLower.includes('tài chính') && c.key === 'taichinh')
+          c.keywords.some((kw) => hintLower.includes(kw)) &&
+          !isDuplicateCandidate(c, sessionSuggestedRef.current)
       );
-      if (matched) return matched.item;
+      if (matched) return { ...matched.item, _candidateKey: matched.key };
     }
 
-    const existingLower = directives.map((d) => d.title.toLowerCase());
     const sorted = [...candidates].sort((a, b) => b.score - a.score);
-    const nonDuplicate = sorted.find(
-      (c) => !existingLower.some((t) => t.includes(c.item.codeRef.toLowerCase()))
-    );
-    return (nonDuplicate || sorted[0]).item;
+    const nonDuplicate = sorted.find((c) => !isDuplicateCandidate(c, excludedList));
+    if (nonDuplicate) {
+      return { ...nonDuplicate.item, _candidateKey: nonDuplicate.key };
+    }
+
+    // If all 10 pillars have already been explored, cycle cleanly through session index
+    const nonSessionDup = sorted.find((c) => !isDuplicateCandidate(c, sessionSuggestedRef.current));
+    if (nonSessionDup) {
+      return { ...nonSessionDup.item, _candidateKey: nonSessionDup.key };
+    }
+    const cycled = sorted[sessionSuggestedRef.current.length % sorted.length];
+    return { ...cycled.item, _candidateKey: cycled.key };
+  };
+
+  const buildStaticBatchAnalysis = (departmentHint: string): AiBatchAnalysisResult => {
+    const candidates = buildComprehensiveCandidates(departmentHint);
+    const existingList = directives.map((d) => ({
+      title: d.title,
+      codeRef: d.codeRef,
+      pillar: d.pillar,
+    }));
+    const sorted = [...candidates].sort((a, b) => b.score - a.score);
+    const fresh = sorted.filter((c) => !isDuplicateCandidate(c, existingList));
+    const chosen = (fresh.length >= 5 ? fresh : sorted).slice(0, 7).map((c) => c.item);
+
+    const rNv = getRow(1);
+    const rDn = getRow(3);
+    const rTc = getRow(12);
+    return {
+      summaryObservation: `Tính đến ${snapshot.reportDate} (tiến độ thời gian đạt ${formatSldhNumber(expectedYearProgressPct, 2, true)} năm), Nguồn vốn đạt ${formatSldhNumber(rNv?.soKeHoachNamPct ?? 0, 2, true)}, Dư nợ đạt ${formatSldhNumber(rDn?.soKeHoachNamPct ?? 0, 2, true)} và CLTC sau TLDP đạt ${formatSldhNumber(rTc?.soKeHoachNamPct ?? 0, 2, true)} KH năm. Cần tập trung đồng bộ ${chosen.length} nhóm giải pháp trọng tâm dưới đây để bù đắp khoảng trống kế hoạch, xử lý cảnh báo ĐCVNB/BĐS KHCN và giữ vững chất lượng tín dụng.`,
+      directives: chosen,
+    };
+  };
+
+  const buildAnalysisRequestPayload = (topicHint: string, departmentHint: string) => {
+    const tomTatSummary = snapshot.tomTatRows.map((r) => ({
+      stt: r.stt,
+      chiTieu: r.chiTieuChuyenMon,
+      unit: r.unit,
+      ngayHomNay: r.ngayHomNay,
+      khThangNay: r.khThangNay,
+      khQuyNay: r.khQuyNay,
+      khNamNay: r.khNamNay,
+      soKeHoachQuyPct: r.soKeHoachQuyPct,
+      soKeHoachNamPct: r.soKeHoachNamPct,
+      soDauThangAbs: r.soDauThangAbs,
+      soDauNamAbs: r.soDauNamAbs,
+      soDauNamPct: r.soDauNamPct,
+      thNamTruoc: r.thNamTruoc,
+    }));
+
+    const excludedDirectives = [
+      ...directives.map((d) => ({
+        title: d.title,
+        codeRef: d.codeRef,
+        pillar: d.pillar,
+      })),
+      ...sessionSuggestedRef.current.map((s) => ({
+        title: s.title,
+        codeRef: s.codeRef,
+        pillar: s.pillar,
+      })),
+    ];
+
+    return {
+      reportDate: snapshot.reportDate,
+      titleLine: snapshot.titleLine,
+      expectedYearProgressPct,
+      expectedQuarterProgressPct,
+      summaryMetrics: {
+        nvCurrent,
+        nvPlanYear,
+        dnCurrent,
+        dnPlanYear,
+        nxlCurrent,
+        nxlPlanYear,
+        dvCurrent,
+        dvPlanYear,
+        dprrCurrent,
+        dprrPlanYear,
+        xlrrCurrent,
+        xlrrPlanYear,
+        tcCurrent,
+        tcPlanYear,
+        khtgCurrent,
+        khtgPlanYear,
+        khtvCurrent,
+        khtvPlanYear,
+      },
+      detailSignals: {
+        dcvnbActual,
+        dcvnbLimit,
+        dcvnbDiff,
+        dcvnbViolationDays,
+        bdsKhcnBal,
+        bdsKhcnPlanQ,
+        bdsOverQuarter,
+        bdsSuaChua,
+        bdsMuaNha,
+        noNhom2SoDu: getDetailVal('36000', 0),
+        noNhom2PhatSinh,
+        noXauSoDu: nplBalance,
+        noXauPhatSinh,
+        casaPct,
+        vhdKkh,
+        vhdTckt: getDetailVal('12000', 0),
+        vhdTcktPct: getDetailVal('12110', 0),
+        tgTrucTuyen: getDetailVal('19100', 0),
+        dnNnntPct: getDetailVal('25002', 0),
+        dnPhapNhan: getDetailVal('31000', 0),
+        dnCaNhan: getDetailVal('32000', 0),
+        dnPerCbtd: getDetailVal('28000', 0),
+        xlrrGoc: getDetailVal('60007', 0),
+        xlrrLai: getDetailVal('60008', 0),
+        tonQuyVnd: getDetailVal('91000', 0),
+        tonQuyDm: getDetailVal('91001', 0),
+        staffCount,
+        cbtdCount,
+      },
+      plannerTargets: {
+        targetNv,
+        targetDn,
+        targetNxl,
+        targetDv,
+        targetDprr,
+        targetXlrr,
+        targetTc,
+        targetKhtg,
+        targetKhtv,
+        workDaysLeft,
+      },
+      tomTatSummary,
+      existingTitles: excludedDirectives.map((d) => d.title),
+      excludedDirectives,
+      topicHint,
+      departmentHint,
+    };
   };
 
   const requestAiSuggestion = async (
     topicHint: string,
     departmentHint: string
   ): Promise<AiSuggestedDirective> => {
-    const tomTatSummary = snapshot.tomTatRows.map((r) => ({
-      chiTieu: r.chiTieuChuyenMon,
-      ngayHomNay: r.ngayHomNay,
-      khNamNay: r.khNamNay,
-      soKeHoachNamPct: r.soKeHoachNamPct,
-      soDauThangAbs: r.soDauThangAbs,
-      soDauNamPct: r.soDauNamPct,
-    }));
-
     const apiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
     const endpoint = apiBase ? `${apiBase}/api/ai/suggest-directive` : '/api/ai/suggest-directive';
+    const payload = buildAnalysisRequestPayload(topicHint, departmentHint);
 
     let res: Response;
     try {
       res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          reportDate: snapshot.reportDate,
-          titleLine: snapshot.titleLine,
-          summaryMetrics: {
-            nvCurrent,
-            nvPlanYear,
-            dnCurrent,
-            dnPlanYear,
-            dvCurrent,
-            dvPlanYear,
-            tcCurrent,
-            tcPlanYear,
-          },
-          tomTatSummary,
-          existingTitles: directives.map((d) => d.title),
-          topicHint,
-          departmentHint,
-        }),
+        body: JSON.stringify(payload),
       });
     } catch {
-      return buildStaticSnapshotAnalysis(topicHint, departmentHint);
+      const staticItem = buildStaticSnapshotAnalysis(topicHint, departmentHint);
+      sessionSuggestedRef.current.push({
+        key: staticItem._candidateKey,
+        title: staticItem.title,
+        codeRef: staticItem.codeRef,
+        pillar: staticItem.pillar,
+      });
+      return staticItem;
     }
 
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
-      return buildStaticSnapshotAnalysis(topicHint, departmentHint);
+      const staticItem = buildStaticSnapshotAnalysis(topicHint, departmentHint);
+      sessionSuggestedRef.current.push({
+        key: staticItem._candidateKey,
+        title: staticItem.title,
+        codeRef: staticItem.codeRef,
+        pillar: staticItem.pillar,
+      });
+      return staticItem;
     }
 
     const data = (await res.json()) as Partial<AiSuggestedDirective> & { error?: string };
@@ -618,7 +941,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
       throw new Error(data.error || 'Không thể nhận đề xuất từ AI.');
     }
 
-    return {
+    const result: AiSuggestedDirective = {
       title: data.title || '',
       codeRef: data.codeRef || 'Kinh doanh',
       pillar: data.pillar || 'Điều hành trọng tâm',
@@ -628,13 +951,73 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
       assignedUnit: data.assignedUnit || departmentHint || DEPARTMENT_OPTIONS[0],
       deadline: data.deadline || formatVnDate(new Date()),
     };
+
+    if (result.title) {
+      sessionSuggestedRef.current.push({
+        title: result.title,
+        codeRef: result.codeRef,
+        pillar: result.pillar,
+      });
+    }
+    return result;
+  };
+
+  const requestAiBatchAnalysis = async (): Promise<AiBatchAnalysisResult> => {
+    const apiBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+    const endpoint = apiBase ? `${apiBase}/api/ai/analyze-directives` : '/api/ai/analyze-directives';
+    const payload = {
+      ...buildAnalysisRequestPayload('', ''),
+      requestedCount: 7,
+    };
+
+    let res: Response;
+    try {
+      res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      return buildStaticBatchAnalysis('');
+    }
+
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      return buildStaticBatchAnalysis('');
+    }
+
+    const data = (await res.json()) as Partial<AiBatchAnalysisResult> & { error?: string };
+    if (!res.ok) {
+      throw new Error(data.error || 'Không thể phân tích AI vào lúc này.');
+    }
+
+    return {
+      summaryObservation: String(data.summaryObservation || '').trim(),
+      directives: Array.isArray(data.directives)
+        ? data.directives.map((d) => ({
+            title: d.title || '',
+            codeRef: d.codeRef || 'Kinh doanh',
+            pillar: d.pillar || 'Điều hành trọng tâm',
+            currentDiagnosis: d.currentDiagnosis || '',
+            quantitativeTarget: d.quantitativeTarget || '',
+            actionPlan: d.actionPlan || '',
+            assignedUnit: d.assignedUnit || DEPARTMENT_OPTIONS[0],
+            deadline: d.deadline || formatVnDate(new Date()),
+          }))
+        : [],
+    };
   };
 
   const handleAiSuggestForAdd = async () => {
     setAiAddError(null);
     setIsAiSuggestingAdd(true);
     try {
-      const suggestion = await requestAiSuggestion(newTitle, newAssignedUnit);
+      // Only treat title as a manual topic hint if the user typed it manually rather than from a prior AI click
+      const trimmedTitle = newTitle.trim();
+      const manualHint =
+        trimmedTitle && trimmedTitle !== lastAiAddTitleRef.current ? trimmedTitle : '';
+      const suggestion = await requestAiSuggestion(manualHint, newAssignedUnit);
+      lastAiAddTitleRef.current = suggestion.title;
       setNewTitle(suggestion.title);
       setNewCodeRef(suggestion.codeRef);
       setNewPillar(suggestion.pillar);
@@ -655,7 +1038,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
     setAiEditError(null);
     setIsAiSuggestingEdit(true);
     try {
-      const suggestion = await requestAiSuggestion(editDraft.title, editDraft.assignedUnit);
+      const trimmedTitle = editDraft.title.trim();
+      const manualHint =
+        trimmedTitle && trimmedTitle !== lastAiEditTitleRef.current ? trimmedTitle : '';
+      const suggestion = await requestAiSuggestion(manualHint, editDraft.assignedUnit);
+      lastAiEditTitleRef.current = suggestion.title;
       setEditDraft((prev) =>
         prev
           ? {
@@ -676,6 +1063,58 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
     } finally {
       setIsAiSuggestingEdit(false);
     }
+  };
+
+  const handleRunBatchAiAnalysis = async () => {
+    setAiBatchError(null);
+    setIsAiAnalyzingBatch(true);
+    try {
+      const result = await requestAiBatchAnalysis();
+      if (result.directives.length === 0) {
+        setAiBatchError('AI chưa trả về định hướng phù hợp. Vui lòng thử lại.');
+        return;
+      }
+      setAiBatchPreview({
+        summaryObservation: result.summaryObservation,
+        items: result.directives.map((d) => ({ ...d, selected: true })),
+      });
+    } catch (err: unknown) {
+      setAiBatchError(err instanceof Error ? err.message : 'Không thể phân tích AI.');
+    } finally {
+      setIsAiAnalyzingBatch(false);
+    }
+  };
+
+  const handleApplyBatchPreview = () => {
+    if (!aiBatchPreview) return;
+    const chosen = aiBatchPreview.items.filter((i) => i.selected && i.title.trim());
+    if (chosen.length === 0) return;
+
+    const baseNum = directives.length;
+    const nowTs = Date.now();
+    const newItems: KhanhSonDirective[] = chosen.map((d, idx) => ({
+      id: `ks-dir-${nowTs}-${idx}`,
+      code: `ĐH-${String(baseNum + idx + 1).padStart(2, '0')}`,
+      codeRef: d.codeRef.trim() || 'Kinh doanh',
+      pillar: d.pillar.trim() || d.codeRef.trim() || 'Điều hành trọng tâm',
+      title: d.title.trim(),
+      currentDiagnosis: d.currentDiagnosis.trim() || `Số liệu thực tế ngày ${snapshot.reportDate}`,
+      quantitativeTarget: d.quantitativeTarget.trim() || 'Hoàn thành 100% kế hoạch phân giao',
+      actionPlan: d.actionPlan.trim() || `Giao ${d.assignedUnit} chủ trì triển khai thực hiện`,
+      assignedUnit: d.assignedUnit,
+      deadline: d.deadline || formatVnDate(new Date()),
+      priority: idx < 2 ? 'Trọng tâm cấp bách' : 'Ưu tiên cao',
+      status: 'Đang triển khai',
+    }));
+
+    if (onAddDirectivesBatch) {
+      onAddDirectivesBatch(newItems);
+    } else if (onAddDirective) {
+      [...newItems].reverse().forEach((item) => onAddDirective(item));
+    } else {
+      setLocalDirectives((prev) => [...newItems, ...prev]);
+    }
+    setAiBatchPreview(null);
   };
 
   const handleAddDirective = (e: React.FormEvent) => {
@@ -756,41 +1195,83 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
           <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
             <div className="flex items-center justify-between text-neutral-500">
               <span>Hạn mức ĐCVNB VNĐ</span>
-              <span className="font-mono text-[#DC2626] font-semibold">Cần lưu ý</span>
+              <span
+                className={`font-mono font-semibold ${
+                  dcvnbIsWarning ? 'text-[#DC2626]' : 'text-[#0E7C47]'
+                }`}
+              >
+                {dcvnbIsWarning ? 'Cần lưu ý' : 'Đảm bảo HM'}
+              </span>
             </div>
-            <div className="text-lg font-bold font-mono text-[#DC2626] tabular-nums">
-              -28.324 triệu đ
+            <div
+              className={`text-lg font-bold font-mono tabular-nums ${
+                dcvnbIsWarning ? 'text-[#DC2626]' : 'text-[#0E7C47]'
+              }`}
+            >
+              {dcvnbDiff > 0 ? '+' : ''}
+              {formatSldhNumber(dcvnbDiff)} triệu đ
             </div>
             <p className="text-neutral-600 leading-relaxed text-justify">
-              Thực hiện ĐCVNB VNĐ đạt <strong>409.176 trđ</strong> / Hạn mức giao{' '}
-              <strong>437.500 trđ</strong> (Số ngày vi phạm liên tiếp: 0 ngày).
+              Thực hiện ĐCVNB VNĐ đạt <strong>{formatSldhNumber(dcvnbActual)} trđ</strong> / Hạn mức giao{' '}
+              <strong>{formatSldhNumber(dcvnbLimit)} trđ</strong> (Số ngày vi phạm liên tiếp:{' '}
+              {dcvnbViolationDays} ngày).
             </p>
           </div>
 
           <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
             <div className="flex items-center justify-between text-neutral-500">
               <span>Dư nợ BĐS KHCN</span>
-              <span className="font-mono text-[#D97706] font-semibold">Vượt KH Quý</span>
+              <span
+                className={`font-mono font-semibold ${
+                  bdsIsWarning ? 'text-[#D97706]' : 'text-[#0E7C47]'
+                }`}
+              >
+                {bdsIsWarning ? 'Vượt KH Quý' : 'Trong KH Quý'}
+              </span>
             </div>
-            <div className="text-lg font-bold font-mono text-[#D97706] tabular-nums">
-              +3.524 triệu đ
+            <div
+              className={`text-lg font-bold font-mono tabular-nums ${
+                bdsIsWarning ? 'text-[#D97706]' : 'text-[#0E7C47]'
+              }`}
+            >
+              {bdsOverQuarter > 0 ? '+' : ''}
+              {formatSldhNumber(bdsOverQuarter)} triệu đ
             </div>
             <p className="text-neutral-600 leading-relaxed text-justify">
-              Dư nợ BĐS KHCN hiện tại <strong>6.524 trđ</strong> so với KH Quý{' '}
-              <strong>3.000 trđ</strong> (Sửa chữa nhà: 4.047 trđ · Mua nhà đất: 2.477 trđ).
+              Dư nợ BĐS KHCN hiện tại <strong>{formatSldhNumber(bdsKhcnBal)} trđ</strong>
+              {bdsKhcnPlanQ > 0 ? (
+                <>
+                  {' '}
+                  so với KH Quý <strong>{formatSldhNumber(bdsKhcnPlanQ)} trđ</strong>
+                </>
+              ) : null}{' '}
+              (Sửa chữa nhà: {formatSldhNumber(bdsSuaChua)} trđ · Mua nhà đất:{' '}
+              {formatSldhNumber(bdsMuaNha)} trđ).
             </p>
           </div>
 
           <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
             <div className="flex items-center justify-between text-neutral-500">
               <span>Nợ phát sinh</span>
-              <span className="font-mono text-[#0E7C47] font-semibold">An toàn</span>
+              <span
+                className={`font-mono font-semibold ${
+                  noPhatSinhWarning ? 'text-[#DC2626]' : 'text-[#0E7C47]'
+                }`}
+              >
+                {noPhatSinhWarning ? 'Cần lưu ý' : 'An toàn'}
+              </span>
             </div>
-            <div className="text-lg font-bold font-mono text-[#0E7C47] tabular-nums">
-              0 triệu đ
+            <div
+              className={`text-lg font-bold font-mono tabular-nums ${
+                noPhatSinhWarning ? 'text-[#DC2626]' : 'text-[#0E7C47]'
+              }`}
+            >
+              {formatSldhNumber(totalNoPhatSinh)} triệu đ
             </div>
             <p className="text-neutral-600 leading-relaxed text-justify">
-              Không phát sinh nợ nhóm 2 hoặc nợ xấu tăng mới từ 500 triệu đồng trở lên trong kỳ báo cáo.
+              {noPhatSinhWarning
+                ? `Phát sinh tăng mới nợ nhóm 2 (${formatSldhNumber(noNhom2PhatSinh)} trđ) và nợ xấu (${formatSldhNumber(noXauPhatSinh)} trđ) từ 500 triệu đồng trở lên.`
+                : 'Không phát sinh nợ nhóm 2 hoặc nợ xấu tăng mới từ 500 triệu đồng trở lên trong kỳ báo cáo.'}
             </p>
           </div>
 
@@ -800,11 +1281,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               <span className="font-mono text-[#0E7C47] font-semibold">Top 1 Toàn Tỉnh</span>
             </div>
             <div className="text-lg font-bold font-mono text-[#0E7C47] tabular-nums">
-              31,72%
+              {formatSldhNumber(casaPct, 2, true)}
             </div>
             <p className="text-neutral-600 leading-relaxed text-justify">
-              VHĐ không kỳ hạn đạt <strong>193.111 trđ</strong> (cao gấp đôi bình quân Toàn Tỉnh
-              16,84%), giúp tối ưu chi phí vốn.
+              VHĐ không kỳ hạn đạt <strong>{formatSldhNumber(vhdKkh)} trđ</strong> (so với bình quân Toàn Tỉnh{' '}
+              {casaProvinceText}), giúp tối ưu chi phí vốn.
             </p>
           </div>
         </div>
@@ -1154,18 +1635,173 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setAiAddError(null);
-              setShowAdd((prev) => !prev);
-            }}
-            className="px-3.5 py-2 text-xs font-medium text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Thêm định hướng chỉ đạo</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              disabled={isAiAnalyzingBatch}
+              onClick={() => void handleRunBatchAiAnalysis()}
+              className="px-3.5 py-2 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <Sparkles className={`w-3.5 h-3.5 ${isAiAnalyzingBatch ? 'animate-pulse' : ''}`} />
+              <span>
+                {isAiAnalyzingBatch
+                  ? 'AI đang rà soát toàn bộ số liệu...'
+                  : 'AI phân tích số liệu thực hiện'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAiAddError(null);
+                setShowAdd((prev) => !prev);
+              }}
+              className="px-3.5 py-2 text-xs font-medium text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Thêm định hướng chỉ đạo</span>
+            </button>
+          </div>
         </div>
+
+        {aiBatchError && (
+          <div className="mx-6 mt-4 p-3 bg-[#DC2626]/10 border border-[#DC2626]/30 rounded-lg text-xs text-[#DC2626] font-medium">
+            {aiBatchError}
+          </div>
+        )}
+
+        {aiBatchPreview && (
+          <div className="p-6 bg-[#F8F9FA] border-b border-neutral-200 space-y-4 text-xs">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1 max-w-4xl">
+                <div className="flex items-center gap-2 font-bold text-sm text-[#0E7C47]">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>
+                    Kết quả rà soát kế hoạch &amp; đề xuất {aiBatchPreview.items.length} định hướng điều hành
+                  </span>
+                </div>
+                {aiBatchPreview.summaryObservation && (
+                  <p className="text-neutral-700 leading-relaxed">
+                    {aiBatchPreview.summaryObservation}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isAiAnalyzingBatch}
+                  onClick={() => void handleRunBatchAiAnalysis()}
+                  className="px-3 py-1.5 text-xs font-medium text-neutral-700 bg-white border border-neutral-300 hover:border-[#0E7C47] hover:text-[#0E7C47] rounded-lg cursor-pointer"
+                >
+                  Phân tích lại
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAiBatchPreview(null)}
+                  className="px-3 py-1.5 text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {aiBatchPreview.items.map((item, idx) => (
+                <label
+                  key={`${item.codeRef}-${idx}`}
+                  className={`p-3.5 rounded-lg border transition-colors cursor-pointer flex items-start gap-3 ${
+                    item.selected
+                      ? 'bg-white border-[#0E7C47]/60'
+                      : 'bg-white/60 border-neutral-200 opacity-65'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={item.selected}
+                    onChange={(e) =>
+                      setAiBatchPreview((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              items: prev.items.map((it, i) =>
+                                i === idx ? { ...it, selected: e.target.checked } : it
+                              ),
+                            }
+                          : prev
+                      )
+                    }
+                    className="mt-1 accent-[#0E7C47] cursor-pointer shrink-0"
+                  />
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
+                      <span className="font-mono font-semibold text-[#A61C3C]">{item.codeRef}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-medium text-neutral-700">{item.pillar}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>
+                        Bộ phận: <strong className="text-neutral-800">{item.assignedUnit}</strong>
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono">{item.deadline}</span>
+                    </div>
+                    <div className="font-bold text-neutral-900 leading-snug">{item.title}</div>
+                    <p className="text-neutral-600 leading-relaxed">
+                      <strong>Ghi nhận:</strong> {item.currentDiagnosis}
+                    </p>
+                    <p className="text-[#0E7C47] font-medium leading-relaxed">
+                      <strong>Mục tiêu:</strong> {item.quantitativeTarget}
+                    </p>
+                    <p className="text-neutral-600 leading-relaxed">
+                      <strong>Giải pháp:</strong> {item.actionPlan}
+                    </p>
+                  </div>
+                </label>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-200">
+              <div className="flex items-center gap-3 text-[11px] text-neutral-600">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAiBatchPreview((prev) =>
+                      prev
+                        ? { ...prev, items: prev.items.map((it) => ({ ...it, selected: true })) }
+                        : prev
+                    )
+                  }
+                  className="text-[#0E7C47] font-medium hover:underline cursor-pointer"
+                >
+                  Chọn tất cả
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAiBatchPreview((prev) =>
+                      prev
+                        ? { ...prev, items: prev.items.map((it) => ({ ...it, selected: false })) }
+                        : prev
+                    )
+                  }
+                  className="text-neutral-600 hover:underline cursor-pointer"
+                >
+                  Bỏ chọn tất cả
+                </button>
+              </div>
+
+              <button
+                type="button"
+                disabled={aiBatchPreview.items.filter((i) => i.selected).length === 0}
+                onClick={handleApplyBatchPreview}
+                className="px-4 py-2 font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-50 rounded-lg cursor-pointer"
+              >
+                Áp dụng các định hướng đã chọn ({aiBatchPreview.items.filter((i) => i.selected).length})
+              </button>
+            </div>
+          </div>
+        )}
 
         {showAdd && (
           <form

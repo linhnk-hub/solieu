@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Edit3,
@@ -47,6 +47,13 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
   const [showPeriodicColumns, setShowPeriodicColumns] = useState<boolean>(false);
   const [editingRowIdx, setEditingRowIdx] = useState<number | null>(null);
   const [editValueStr, setEditValueStr] = useState<string>('');
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (tableScrollRef.current) {
+      tableScrollRef.current.scrollTop = 0;
+    }
+  }, [sectionFilter, showPeriodicColumns, snapshot.id]);
 
   useEffect(() => {
     if (highlightedCode) {
@@ -130,19 +137,19 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
       {/* Header Card for Sheet "chi tiết" */}
       <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-baseline gap-2.5">
+          <div className="space-y-1">
             <h2 className="text-lg sm:text-xl font-bold text-[#A61C3C] tabular-nums">
               BẢNG CHI TIẾT{' '}
               {snapshot.titleLine?.toUpperCase().includes('SỐ LIỆU ĐIỀU HÀNH')
                 ? snapshot.titleLine
                 : `SỐ LIỆU ĐIỀU HÀNH NGÀY ${snapshot.reportDate}`}
             </h2>
-            <span aria-hidden="true" className="text-neutral-300">
-              ·
-            </span>
-            <span className="text-xs font-mono text-neutral-500 tabular-nums">
-              {formatFxLine(snapshot.fxLine).replace(/^\s*·\s*/, '')}
-            </span>
+            <div className="flex flex-col gap-0.5 text-xs text-neutral-500">
+              <span className="font-mono tabular-nums">
+                {formatFxLine(snapshot.fxLine)}
+              </span>
+              <span>Đơn vị tính: Triệu đồng, %, Khách hàng</span>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -283,46 +290,92 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
             </button>
           </div>
         ) : (
-          <div className="overflow-x-auto max-h-[720px]">
-            <table className="w-full text-left border-collapse">
+          <div ref={tableScrollRef} className="overflow-x-auto max-h-[720px]">
+            <table className="w-full text-left border-separate border-spacing-0">
               <thead className="sticky top-0 z-10">
-                <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-bold text-neutral-700 shadow-2xs">
-                  <th className="py-3 px-3 border-r border-neutral-200 w-20 text-center hidden sm:table-cell">TT</th>
-                  <th className="py-3 px-3 border-r border-neutral-200 w-[65%] sm:min-w-[290px] sm:w-auto">
+                <tr className="text-[11px] font-bold text-neutral-700">
+                  <th
+                    className={`py-3 px-3 bg-[#F8F9FA] border-b border-r border-neutral-200 w-20 min-w-[72px] text-center whitespace-nowrap ${
+                      showPeriodicColumns ? 'table-cell' : 'hidden sm:table-cell'
+                    }`}
+                  >
+                    TT
+                  </th>
+                  <th
+                    className={`py-3 px-3 bg-[#F8F9FA] border-b border-r border-neutral-200 ${
+                      showPeriodicColumns
+                        ? 'min-w-[260px] sm:min-w-[300px]'
+                        : 'w-[65%] sm:min-w-[290px] sm:w-auto'
+                    }`}
+                  >
                     Chỉ tiêu
                   </th>
-                  <th className="py-3 px-2.5 sm:px-4 text-right border-r border-neutral-200 bg-[#A61C3C]/10 text-[#A61C3C] w-[35%] sm:w-40">
+                  <th
+                    className={`py-3 px-2.5 sm:px-4 text-right border-b border-r border-neutral-200 bg-[#F5E6EA] text-[#A61C3C] whitespace-nowrap ${
+                      showPeriodicColumns
+                        ? 'min-w-[135px] sm:w-40'
+                        : 'w-[35%] sm:w-40'
+                    }`}
+                  >
                     Số liệu thực hiện
                   </th>
-                  <th className="py-3 px-4 text-center border-r border-neutral-200 w-32 hidden sm:table-cell">
+                  <th
+                    className={`py-3 px-4 text-center bg-[#F8F9FA] border-b border-r border-neutral-200 w-32 min-w-[112px] whitespace-nowrap ${
+                      showPeriodicColumns ? 'table-cell' : 'hidden sm:table-cell'
+                    }`}
+                  >
                     Ngày số liệu
                   </th>
                   {showPeriodicColumns && (
                     <>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
-                        Cuối T7 (31/07)
+                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                        <div>Cuối T7</div>
+                        <div className="text-[10px] font-mono font-normal text-neutral-500">
+                          (31/07)
+                        </div>
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
-                        Cuối T8 (31/08)
+                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                        <div>Cuối T8</div>
+                        <div className="text-[10px] font-mono font-normal text-neutral-500">
+                          (31/08)
+                        </div>
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
-                        Cuối T9 (30/09)
+                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                        <div>Cuối T9</div>
+                        <div className="text-[10px] font-mono font-normal text-neutral-500">
+                          (30/09)
+                        </div>
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
-                        Cuối T10 (31/10)
+                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                        <div>Cuối T10</div>
+                        <div className="text-[10px] font-mono font-normal text-neutral-500">
+                          (31/10)
+                        </div>
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200 hidden sm:table-cell">
-                        Cuối T11 (30/11)
+                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                        <div>Cuối T11</div>
+                        <div className="text-[10px] font-mono font-normal text-neutral-500">
+                          (30/11)
+                        </div>
                       </th>
-                      <th className="py-3 px-3 text-right border-r border-neutral-200 text-neutral-500 hidden sm:table-cell">
-                        Toàn Tỉnh ({snapshot.reportDate.slice(0, 5)})
+                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 text-neutral-600 min-w-[120px] whitespace-nowrap">
+                        <div>Toàn Tỉnh</div>
+                        <div className="text-[10px] font-mono font-normal text-neutral-500">
+                          ({snapshot.reportDate.slice(0, 5)})
+                        </div>
                       </th>
                     </>
                   )}
-                  <th className="py-3 px-3 text-center w-20 hidden sm:table-cell">Sửa</th>
+                  <th
+                    className={`py-3 px-3 text-center bg-[#F8F9FA] border-b border-neutral-200 w-20 min-w-[72px] whitespace-nowrap ${
+                      showPeriodicColumns ? 'table-cell' : 'hidden sm:table-cell'
+                    }`}
+                  >
+                    Sửa
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-200 text-xs">
+              <tbody className="text-xs">
                 {filteredRows.map((row) => {
                   const isMajorHeading =
                     row.tt === '*' ||
@@ -348,24 +401,40 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                   const m10Row = showPeriodicColumns ? findMatchingDetailRow(snap10, row) : undefined;
                   const m11Row = showPeriodicColumns ? findMatchingDetailRow(snap11, row) : undefined;
 
+                  const rowBg = isMajorHeading
+                    ? 'bg-[#F3F4F6] font-bold text-neutral-900'
+                    : isPlanRow
+                      ? 'bg-[#FCF8EE] text-neutral-800'
+                      : 'bg-white hover:bg-neutral-50';
+
+                  const ksCellBg = isMajorHeading
+                    ? 'bg-[#EDE3E7]'
+                    : isPlanRow
+                      ? 'bg-[#F8EFEA]'
+                      : 'bg-[#FDF7F8]';
+
                   return (
                     <tr
                       key={`${row.rowIndex}-${row.code}`}
-                      className={`hover:bg-neutral-50 transition-colors ${
-                        isMajorHeading
-                          ? 'bg-neutral-100/70 font-bold text-neutral-900'
-                          : isPlanRow
-                            ? 'bg-[#C69C2C]/[0.05] text-neutral-800'
-                            : ''
-                      }`}
+                      className={`transition-colors ${rowBg}`}
                     >
                       {/* Col 1: TT */}
-                      <td className="py-2 px-3 border-r border-neutral-200 font-mono text-center text-[#A61C3C] hidden sm:table-cell">
+                      <td
+                        className={`py-2 px-3 border-b border-r border-neutral-200 font-mono text-center text-[#A61C3C] whitespace-nowrap ${
+                          showPeriodicColumns ? 'table-cell' : 'hidden sm:table-cell'
+                        }`}
+                      >
                         {row.tt}
                       </td>
 
-                      {/* Col 3: Chỉ Tiêu */}
-                      <td className="py-2 px-3 border-r border-neutral-200 w-[65%] sm:w-auto">
+                      {/* Col 2: Chỉ Tiêu */}
+                      <td
+                        className={`py-2 px-3 border-b border-r border-neutral-200 ${
+                          showPeriodicColumns
+                            ? 'min-w-[260px] sm:min-w-[300px]'
+                            : 'w-[65%] sm:w-auto'
+                        }`}
+                      >
                         <span
                           className={
                             isMajorHeading
@@ -381,9 +450,9 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                         </span>
                       </td>
 
-                      {/* Col 4: Khánh Sơn */}
+                      {/* Col 3: Số liệu thực hiện */}
                       <td
-                        className={`py-2 px-2.5 sm:px-4 text-right border-r border-neutral-200 font-mono tabular-nums whitespace-nowrap bg-[#A61C3C]/[0.03] ${
+                        className={`py-2 px-2.5 sm:px-4 text-right border-b border-r border-neutral-200 font-mono tabular-nums whitespace-nowrap ${ksCellBg} ${
                           row.khanhSon < 0
                             ? 'text-[#DC2626] font-semibold'
                             : isMajorHeading
@@ -404,30 +473,34 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                         )}
                       </td>
 
-                      {/* Col 5: Ngày số liệu */}
-                      <td className="py-2 px-4 text-center border-r border-neutral-200 font-mono text-neutral-500 tabular-nums hidden sm:table-cell">
+                      {/* Col 4: Ngày số liệu */}
+                      <td
+                        className={`py-2 px-4 text-center border-b border-r border-neutral-200 font-mono text-neutral-500 tabular-nums whitespace-nowrap ${
+                          showPeriodicColumns ? 'table-cell' : 'hidden sm:table-cell'
+                        }`}
+                      >
                         {snapshot.reportDate}
                       </td>
 
                       {/* Optional Real Periodic (T7, T8, T9, T10, T11) & Provincial Columns */}
                       {showPeriodicColumns && (
                         <>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
+                          <td className="py-2 px-3 text-right border-b border-r border-neutral-200 font-mono text-neutral-600 tabular-nums whitespace-nowrap">
                             {formatRowCell(m07Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
+                          <td className="py-2 px-3 text-right border-b border-r border-neutral-200 font-mono text-neutral-600 tabular-nums whitespace-nowrap">
                             {formatRowCell(m08Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
+                          <td className="py-2 px-3 text-right border-b border-r border-neutral-200 font-mono text-neutral-600 tabular-nums whitespace-nowrap">
                             {formatRowCell(m09Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
+                          <td className="py-2 px-3 text-right border-b border-r border-neutral-200 font-mono text-neutral-600 tabular-nums whitespace-nowrap">
                             {formatRowCell(m10Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-600 tabular-nums hidden sm:table-cell">
+                          <td className="py-2 px-3 text-right border-b border-r border-neutral-200 font-mono text-neutral-600 tabular-nums whitespace-nowrap">
                             {formatRowCell(m11Row)}
                           </td>
-                          <td className="py-2 px-3 text-right border-r border-neutral-200 font-mono text-neutral-500 tabular-nums hidden sm:table-cell">
+                          <td className="py-2 px-3 text-right border-b border-r border-neutral-200 font-mono text-neutral-500 tabular-nums whitespace-nowrap">
                             {row.isPercent
                               ? row.toanTinhText
                               : row.toanTinh.toLocaleString('vi-VN')}
@@ -436,7 +509,11 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                       )}
 
                       {/* Edit Action */}
-                      <td className="py-2 px-3 text-center hidden sm:table-cell">
+                      <td
+                        className={`py-2 px-3 text-center border-b border-neutral-200 whitespace-nowrap ${
+                          showPeriodicColumns ? 'table-cell' : 'hidden sm:table-cell'
+                        }`}
+                      >
                         {isEditing ? (
                           <div className="flex items-center justify-center gap-1">
                             <button

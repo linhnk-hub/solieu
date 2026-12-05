@@ -101,8 +101,14 @@ export const getWeekAllDays = (monday: Date): Date[] => {
 
 export const formatFxLine = (fxLine: string): string => {
   if (!fxLine) return '';
-  return fxLine.replace(/\b(\d{4,})\b/g, (match) => {
-    const num = Number(match);
-    return Number.isFinite(num) ? num.toLocaleString('vi-VN') : match;
-  });
+  const cleaned = fxLine.replace(/^\s*·\s*/, '').trim();
+  return cleaned.replace(
+    /\b(\d{4,}|\d{1,3}(?:[.,]\d{3})+)(?:\s*(?:đ|vnđ|vnd))?/gi,
+    (fullMatch, numStr: string) => {
+      const digitsOnly = numStr.replace(/[.,]/g, '');
+      const num = Number(digitsOnly);
+      if (!Number.isFinite(num)) return fullMatch;
+      return `${num.toLocaleString('vi-VN')} đ`;
+    }
+  );
 };
