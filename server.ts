@@ -7,6 +7,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 
 const ALLOWED_DEPARTMENTS = [
   'BGĐ',
+  '2 phòng nghiệp vụ',
   'Phòng KH',
   'Phòng KTNQ',
   'Chi bộ',
@@ -161,7 +162,7 @@ Dữ liệu điều hành:
 ${JSON.stringify(promptPayload, null, 2)}`,
         config: {
           systemInstruction:
-            'Bạn là chuyên gia phân tích tài chính và điều hành ngân hàng thương mại Việt Nam (Agribank). Hãy phân tích chính xác số liệu thực tế đầu vào (triệu đồng, tỷ lệ %, khách hàng), so sánh tiến độ thực hiện với kế hoạch tháng/quý/năm và tiến độ thời gian để đề xuất 1 định hướng chỉ đạo điều hành MỚI, không trùng lặp với danh sách đã loại trừ. Trả lời bằng tiếng Việt trang trọng, ngắn gọn, đi thẳng vào định lượng và hành động. Trường assignedUnit bắt buộc là một trong: BGĐ, Phòng KH, Phòng KTNQ, Chi bộ, Đảng viên, Đoàn TN, Công đoàn BP, Toàn thể CBNV. Trường deadline theo định dạng dd/MM/yyyy.',
+            'Bạn là chuyên gia phân tích tài chính và điều hành ngân hàng thương mại Việt Nam (Agribank). Hãy phân tích chính xác số liệu thực tế đầu vào (triệu đồng, tỷ lệ %, khách hàng), so sánh tiến độ thực hiện với kế hoạch tháng/quý/năm và tiến độ thời gian để đề xuất 1 định hướng chỉ đạo điều hành MỚI, không trùng lặp với danh sách đã loại trừ. Trả lời bằng tiếng Việt trang trọng, ngắn gọn, đi thẳng vào định lượng và hành động. Trường assignedUnit bắt buộc là một trong: BGĐ, 2 phòng nghiệp vụ, Phòng KH, Phòng KTNQ, Chi bộ, Đảng viên, Đoàn TN, Công đoàn BP, Toàn thể CBNV. Trường deadline theo định dạng dd/MM/yyyy.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
@@ -193,7 +194,7 @@ ${JSON.stringify(promptPayload, null, 2)}`,
               assignedUnit: {
                 type: Type.STRING,
                 description:
-                  'Một trong các giá trị: BGĐ, Phòng KH, Phòng KTNQ, Chi bộ, Đảng viên, Đoàn TN, Công đoàn BP, Toàn thể CBNV.',
+                  'Một trong các giá trị: BGĐ, 2 phòng nghiệp vụ, Phòng KH, Phòng KTNQ, Chi bộ, Đảng viên, Đoàn TN, Công đoàn BP, Toàn thể CBNV.',
               },
               deadline: {
                 type: Type.STRING,
@@ -260,7 +261,7 @@ Dữ liệu thực tế:
 ${JSON.stringify(promptPayload, null, 2)}`,
         config: {
           systemInstruction:
-            'Bạn là chuyên gia phân tích tài chính và điều hành ngân hàng thương mại Việt Nam (Agribank). Chỉ sử dụng số liệu có trong dữ liệu đầu vào. Phản hồi bằng tiếng Việt ngắn gọn, súc tích, định lượng rõ ràng và giải pháp khả thi cho từng bộ phận. Mỗi định hướng trong mảng directives phải thuộc một nhóm chỉ tiêu riêng biệt. assignedUnit bắt buộc thuộc: BGĐ, Phòng KH, Phòng KTNQ, Chi bộ, Đảng viên, Đoàn TN, Công đoàn BP, Toàn thể CBNV. deadline theo định dạng dd/MM/yyyy.',
+            'Bạn là chuyên gia phân tích tài chính và điều hành ngân hàng thương mại Việt Nam (Agribank). Chỉ sử dụng số liệu có trong dữ liệu đầu vào. Phản hồi bằng tiếng Việt ngắn gọn, súc tích, định lượng rõ ràng và giải pháp khả thi cho từng bộ phận. Mỗi định hướng trong mảng directives phải thuộc một nhóm chỉ tiêu riêng biệt. assignedUnit bắt buộc thuộc: BGĐ, 2 phòng nghiệp vụ, Phòng KH, Phòng KTNQ, Chi bộ, Đảng viên, Đoàn TN, Công đoàn BP, Toàn thể CBNV. deadline theo định dạng dd/MM/yyyy.',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,

@@ -37,6 +37,7 @@ export interface KhanhSonDirective {
 
 export const DEPARTMENT_OPTIONS = [
   'BGĐ',
+  '2 phòng nghiệp vụ',
   'Phòng KH',
   'Phòng KTNQ',
   'Chi bộ',
@@ -1188,15 +1189,14 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               01. Nhóm chỉ tiêu cảnh báo sớm
             </h2>
           </div>
-          <span className="text-xs font-mono text-neutral-500">Đơn vị tính: Triệu đồng</span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
-          <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
-            <div className="flex items-center justify-between text-neutral-500">
-              <span>Hạn mức ĐCVNB VNĐ</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 xl:gap-4 text-xs">
+          <div className="p-3.5 xl:p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-neutral-500">
+              <span className="truncate">Hạn mức ĐCVNB VNĐ</span>
               <span
-                className={`font-mono font-semibold ${
+                className={`font-mono font-semibold whitespace-nowrap shrink-0 ${
                   dcvnbIsWarning ? 'text-[#DC2626]' : 'text-[#0E7C47]'
                 }`}
               >
@@ -1204,7 +1204,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </span>
             </div>
             <div
-              className={`text-lg font-bold font-mono tabular-nums ${
+              className={`text-base lg:text-sm xl:text-lg font-bold font-mono tabular-nums whitespace-nowrap ${
                 dcvnbIsWarning ? 'text-[#DC2626]' : 'text-[#0E7C47]'
               }`}
             >
@@ -1218,11 +1218,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             </p>
           </div>
 
-          <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
-            <div className="flex items-center justify-between text-neutral-500">
-              <span>Dư nợ BĐS KHCN</span>
+          <div className="p-3.5 xl:p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-neutral-500">
+              <span className="truncate">Dư nợ BĐS KHCN</span>
               <span
-                className={`font-mono font-semibold ${
+                className={`font-mono font-semibold whitespace-nowrap shrink-0 ${
                   bdsIsWarning ? 'text-[#D97706]' : 'text-[#0E7C47]'
                 }`}
               >
@@ -1230,7 +1230,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </span>
             </div>
             <div
-              className={`text-lg font-bold font-mono tabular-nums ${
+              className={`text-base lg:text-sm xl:text-lg font-bold font-mono tabular-nums whitespace-nowrap ${
                 bdsIsWarning ? 'text-[#D97706]' : 'text-[#0E7C47]'
               }`}
             >
@@ -1250,11 +1250,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             </p>
           </div>
 
-          <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
-            <div className="flex items-center justify-between text-neutral-500">
-              <span>Nợ phát sinh</span>
+          <div className="p-3.5 xl:p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-neutral-500">
+              <span className="truncate">Nợ phát sinh</span>
               <span
-                className={`font-mono font-semibold ${
+                className={`font-mono font-semibold whitespace-nowrap shrink-0 ${
                   noPhatSinhWarning ? 'text-[#DC2626]' : 'text-[#0E7C47]'
                 }`}
               >
@@ -1262,7 +1262,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </span>
             </div>
             <div
-              className={`text-lg font-bold font-mono tabular-nums ${
+              className={`text-base lg:text-sm xl:text-lg font-bold font-mono tabular-nums whitespace-nowrap ${
                 noPhatSinhWarning ? 'text-[#DC2626]' : 'text-[#0E7C47]'
               }`}
             >
@@ -1275,12 +1275,14 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             </p>
           </div>
 
-          <div className="p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
-            <div className="flex items-center justify-between text-neutral-500">
-              <span>Tỷ lệ CASA</span>
-              <span className="font-mono text-[#0E7C47] font-semibold">Top 1 Toàn Tỉnh</span>
+          <div className="p-3.5 xl:p-4 bg-[#F8F9FA] border border-neutral-200 rounded-lg space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-neutral-500">
+              <span className="truncate">Tỷ lệ CASA</span>
+              <span className="font-mono text-[#0E7C47] font-semibold whitespace-nowrap shrink-0">
+                Top 1 Toàn Tỉnh
+              </span>
             </div>
-            <div className="text-lg font-bold font-mono text-[#0E7C47] tabular-nums">
+            <div className="text-base lg:text-sm xl:text-lg font-bold font-mono text-[#0E7C47] tabular-nums whitespace-nowrap">
               {formatSldhNumber(casaPct, 2, true)}
             </div>
             <p className="text-neutral-600 leading-relaxed text-justify">

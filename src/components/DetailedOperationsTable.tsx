@@ -166,7 +166,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
               ) : (
                 <>
                   <EyeOff className="w-3.5 h-3.5 text-neutral-500" />
-                  <span>Ẩn dòng không phát sinh (= 0)</span>
+                  <span>Ẩn dòng = 0</span>
                 </>
               )}
             </button>
