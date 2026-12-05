@@ -10,6 +10,7 @@ import {
   ReportingPeriodMode,
   TomTatRow,
 } from './sldhParserAndAggregator';
+import { formatFxLine } from './dateUtils';
 
 const classifyDetailRow = (row: RawSldhDetailRow) => {
   const isMajorHeading =
@@ -348,7 +349,7 @@ export const exportStyledSldhExcel = async (
   wb.created = new Date();
 
   const overview = buildDashboardOverviewData(snapshot);
-  const fxClean = snapshot.fxLine.replace(/^\s*·\s*/, '');
+  const fxFormatted = formatFxLine(snapshot.fxLine);
 
   // =========================================================================
   // SHEET 1: Tổng quan
@@ -394,14 +395,14 @@ export const exportStyledSldhExcel = async (
   // Row 2: Metadata & Macro Strip
   wsOverview.mergeCells('A2:F2');
   const metaLeft = wsOverview.getCell('A2');
-  metaLeft.value = `${fxClean}   |   Đơn vị tính: Triệu đồng, %, Khách hàng`;
+  metaLeft.value = 'Đơn vị tính: Triệu đồng, %, Khách hàng';
   metaLeft.font = { name: 'Arial', size: 9, color: { argb: XL_COLORS.textSecondary } };
   metaLeft.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL_COLORS.softRedTint } };
   metaLeft.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
 
   wsOverview.mergeCells('G2:N2');
   const metaRight = wsOverview.getCell('G2');
-  metaRight.value = `Quy mô NV+DN: ${formatSldhNumber(overview.scaleTotal)} trđ  ·  CASA: ${formatSldhNumber(overview.casaPct, 2, true)}  ·  Dư nợ NNNT: ${formatSldhNumber(overview.nnntPct, 2, true)}  ·  Nhân sự: ${formatSldhNumber(overview.totalStaff)} LĐ (${String(overview.cbtdStaff).padStart(2, '0')} CBTD)`;
+  metaRight.value = `Quy mô NV+DN: ${formatSldhNumber(overview.scaleTotal)} trđ  ·  CASA: ${formatSldhNumber(overview.casaPct, 2, true)}${fxFormatted ? `  ·  ${fxFormatted}` : ''}  ·  Nhân sự: ${formatSldhNumber(overview.totalStaff)} LĐ (${String(overview.cbtdStaff).padStart(2, '0')} CBTD)`;
   metaRight.font = { name: 'Arial', size: 9, bold: true, color: { argb: XL_COLORS.brandRedDark } };
   metaRight.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL_COLORS.softRedTint } };
   metaRight.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
@@ -789,7 +790,7 @@ export const exportStyledSldhExcel = async (
 
   wsDetail.mergeCells('A2:F2');
   const dMeta = wsDetail.getCell('A2');
-  dMeta.value = `${fxClean}   ·   Đơn vị tính: Triệu đồng, %, Khách hàng   ·   Ngày số liệu: ${snapshot.reportDate}`;
+  dMeta.value = `${fxFormatted ? `${fxFormatted}   ·   ` : ''}Đơn vị tính: Triệu đồng, %, Khách hàng   ·   Ngày số liệu: ${snapshot.reportDate}`;
   dMeta.font = { name: 'Arial', size: 9, color: { argb: XL_COLORS.textSecondary } };
   dMeta.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL_COLORS.softRedTint } };
   dMeta.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
@@ -968,7 +969,7 @@ const getDetailRowByCode = (snapshot: DailySldhSnapshot, code: string) => {
 const buildPdfPlanningContent = (
   snapshot: DailySldhSnapshot,
   directives: KhanhSonDirective[],
-  makeBannerBlock: (title: string) => Content
+  makeBannerBlock: (title: string, pageBreak?: 'before') => Content
 ): Content[] => {
   const getRow = (stt: number) => snapshot.tomTatRows.find((r) => r.stt === stt);
 
@@ -1423,11 +1424,7 @@ const buildPdfPlanningContent = (
   });
 
   return [
-    {
-      text: '',
-      pageBreak: 'before',
-    },
-    makeBannerBlock('PHÂN TÍCH & KẾ HOẠCH'),
+    makeBannerBlock('PHÂN TÍCH & KẾ HOẠCH', 'before'),
     { text: '', margin: [0, 3, 0, 0] },
     makeSubHeading('01. Nhóm chỉ tiêu cảnh báo sớm'),
     earlyWarningTable,
@@ -1547,7 +1544,17 @@ export const buildStyledSldhPdfDocDefinition = (
   directives: KhanhSonDirective[] = []
 ): TDocumentDefinitions => {
   const overview = buildDashboardOverviewData(snapshot);
-  const fxClean = snapshot.fxLine.replace(/^\s*·\s*/, '');
+  const fxFormatted = formatFxLine(snapshot.fxLine);
+  const fxParts = (() => {
+    const colonIdx = fxFormatted.indexOf(':');
+    if (colonIdx > 0) {
+      return {
+        label: fxFormatted.slice(0, colonIdx + 1),
+        value: fxFormatted.slice(colonIdx + 1).trim(),
+      };
+    }
+    return { label: '', value: fxFormatted };
+  })();
 
   // Build 14-column summary table body
   const hdrStyle = (align: Alignment = 'right', isToday = false) => ({
@@ -1562,7 +1569,7 @@ export const buildStyledSldhPdfDocDefinition = (
   const tomTatBody: TableCell[][] = [
     [
       { text: 'Chỉ tiêu chuyên môn chính', rowSpan: 2, ...hdrStyle('left') },
-      { text: `Ngày hôm nay\n(${snapshot.reportDate})`, rowSpan: 2, ...hdrStyle('right', true) },
+      { text: 'Ngày số liệu', rowSpan: 2, ...hdrStyle('right', true) },
       { text: 'So đầu tháng', colSpan: 2, ...hdrStyle('center') },
       {},
       { text: 'So đầu năm', colSpan: 2, ...hdrStyle('center') },
@@ -1624,7 +1631,8 @@ export const buildStyledSldhPdfDocDefinition = (
     ]);
   });
 
-  const makeBannerBlock = (title: string): Content => ({
+  const makeBannerBlock = (title: string, pageBreak?: 'before'): Content => ({
+    ...(pageBreak ? { pageBreak } : {}),
     table: {
       widths: ['*'],
       body: [
@@ -1667,10 +1675,10 @@ export const buildStyledSldhPdfDocDefinition = (
                   width: '*',
                 },
                 {
-                  stack: [
-                    { text: fxClean, fontSize: 7.5, color: PDF_COLORS.textSecondary, alignment: 'right' },
-                    { text: 'Đơn vị tính: Triệu đồng, %, Khách hàng', fontSize: 7.2, color: PDF_COLORS.textMuted, alignment: 'right' },
-                  ],
+                  text: 'Đơn vị tính: Triệu đồng, %, Khách hàng',
+                  fontSize: 7.2,
+                  color: PDF_COLORS.textMuted,
+                  alignment: 'right',
                   width: 'auto',
                 },
               ],
@@ -1684,8 +1692,12 @@ export const buildStyledSldhPdfDocDefinition = (
                 { text: `${formatSldhNumber(overview.scaleTotal)} triệu đ`, bold: true, color: PDF_COLORS.textPrimary },
                 { text: '   ·   Tỷ lệ CASA: ', color: PDF_COLORS.textSecondary },
                 { text: formatSldhNumber(overview.casaPct, 2, true), bold: true, color: PDF_COLORS.green },
-                { text: '   ·   Tỷ trọng Dư nợ NNNT: ', color: PDF_COLORS.textSecondary },
-                { text: formatSldhNumber(overview.nnntPct, 2, true), bold: true, color: PDF_COLORS.green },
+                ...(fxParts.value
+                  ? [
+                      { text: `   ·   ${fxParts.label ? `${fxParts.label} ` : ''}`, color: PDF_COLORS.textSecondary },
+                      { text: fxParts.value, bold: true, color: PDF_COLORS.textPrimary },
+                    ]
+                  : []),
                 { text: '   ·   Nhân sự: ', color: PDF_COLORS.textSecondary },
                 {
                   text: `${formatSldhNumber(overview.totalStaff)} LĐ (${String(overview.cbtdStaff).padStart(2, '0')} CBTD)`,
@@ -1778,7 +1790,6 @@ export const buildStyledSldhPdfDocDefinition = (
     const monthBody: TableCell[][] = [
       [
         { text: 'Chỉ tiêu chuyên môn chính', ...hdrStyle('left') },
-        { text: 'ĐVT', ...hdrStyle('center') },
         { text: 'Đầu năm\n(31/12)', ...hdrStyle('right') },
         { text: 'Cuối T7\n(31/07/2026)', ...hdrStyle('right', snapshot.reportDate.includes('/07/')) },
         { text: 'Cuối T8\n(31/08/2026)', ...hdrStyle('right', snapshot.reportDate.includes('/08/')) },
@@ -1801,7 +1812,6 @@ export const buildStyledSldhPdfDocDefinition = (
 
       monthBody.push([
         { text: r.chiTieuChuyenMon, bold: true, fontSize: 7.6, color: PDF_COLORS.textPrimary, fillColor: bg },
-        { text: r.unit, fontSize: 7.5, color: PDF_COLORS.textMuted, fillColor: bg, alignment: 'center' },
         { text: formatSldhNumber(r.thNamTruoc, dec, isPct), fontSize: 7.5, color: PDF_COLORS.textSecondary, fillColor: bg, alignment: 'right' },
         { text: formatSldhNumber(getVal(snap07), dec, isPct), fontSize: 7.5, bold: snapshot.reportDate.includes('/07/'), fillColor: snapshot.reportDate.includes('/07/') ? PDF_COLORS.softRedAlt : bg, alignment: 'right' },
         { text: formatSldhNumber(getVal(snap08), dec, isPct), fontSize: 7.5, bold: snapshot.reportDate.includes('/08/'), fillColor: snapshot.reportDate.includes('/08/') ? PDF_COLORS.softRedAlt : bg, alignment: 'right' },
@@ -1814,16 +1824,12 @@ export const buildStyledSldhPdfDocDefinition = (
     });
 
     content.push(
-      {
-        text: '',
-        pageBreak: 'before',
-      },
-      makeBannerBlock('BẢNG SỐ LIỆU CUỐI THÁNG'),
+      makeBannerBlock('BẢNG SỐ LIỆU CUỐI THÁNG', 'before'),
       {
         table: {
           headerRows: 1,
           dontBreakRows: true,
-          widths: ['*', 48, 65, 65, 65, 68, 65, 65, 65, 58],
+          widths: ['*', 65, 65, 65, 68, 65, 65, 65, 58],
           body: monthBody,
         },
         layout: {
@@ -1914,11 +1920,7 @@ export const buildStyledSldhPdfDocDefinition = (
   });
 
   content.push(
-    {
-      text: '',
-      pageBreak: 'before',
-    },
-    makeBannerBlock(`BẢNG CHI TIẾT SỐ LIỆU ĐIỀU HÀNH NGÀY ${snapshot.reportDate}`),
+    makeBannerBlock(`BẢNG CHI TIẾT SỐ LIỆU ĐIỀU HÀNH NGÀY ${snapshot.reportDate}`, 'before'),
     {
       table: {
         headerRows: 1,
