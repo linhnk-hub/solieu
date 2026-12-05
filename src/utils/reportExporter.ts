@@ -368,7 +368,7 @@ export const exportStyledSldhExcel = async (
 
   wsOverview.columns = [
     { width: 32 }, // A: Chỉ tiêu
-    { width: 15 }, // B: Ngày hôm nay
+    { width: 15 }, // B: Ngày số liệu
     { width: 12 }, // C: ĐT (+/-)
     { width: 10 }, // D: ĐT (%)
     { width: 12 }, // E: ĐN (+/-)
@@ -515,7 +515,7 @@ export const exportStyledSldhExcel = async (
   const hRow2 = 16;
   wsOverview.getRow(hRow1).values = [
     'Chỉ tiêu chuyên môn chính',
-    `Ngày hôm nay\n(${snapshot.reportDate})`,
+    'Ngày số liệu',
     'So đầu tháng',
     '',
     'So đầu năm',
