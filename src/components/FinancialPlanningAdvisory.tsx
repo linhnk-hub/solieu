@@ -115,7 +115,7 @@ const CalendarDateInput: React.FC<CalendarDateInputProps> = ({ value, onChange }
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="w-full px-3 py-2 bg-white border border-neutral-300 hover:border-[#A61C3C] rounded-lg flex items-center justify-between gap-2 text-xs font-mono text-neutral-900 cursor-pointer transition-colors"
+        className="w-full h-9 px-3 bg-white border border-neutral-300 hover:border-[#A61C3C] focus:border-[#A61C3C] focus:outline-none rounded-lg flex items-center justify-between gap-2 text-xs font-mono text-neutral-900 cursor-pointer transition-colors"
       >
         <span>{value || 'Chọn ngày...'}</span>
         <Calendar className="w-3.5 h-3.5 text-[#A61C3C] shrink-0" />
@@ -1325,145 +1325,159 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Inputs: All 8 Indicators */}
           <div className="lg:col-span-6 flex flex-col justify-between space-y-3 text-xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 flex-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1">
               {/* 01. Nguồn vốn */}
-              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
-                <label className="block font-medium text-neutral-700">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between gap-1.5 bg-white">
+                <label className="block font-medium text-neutral-700 leading-snug">
                   01. Mục tiêu Nguồn vốn (Triệu đ)
                 </label>
-                <FormattedNumberInput
-                  value={targetNv}
-                  onChange={setTargetNv}
-                  ariaLabel="01. Mục tiêu Nguồn vốn"
-                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
-                />
-                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
-                  Hiện tại: {formatSldhNumber(nvCurrent)} · KH Năm: {formatSldhNumber(nvPlanYear)}
-                </span>
+                <div className="space-y-1">
+                  <FormattedNumberInput
+                    value={targetNv}
+                    onChange={setTargetNv}
+                    ariaLabel="01. Mục tiêu Nguồn vốn"
+                    className="w-full h-8 px-3 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
+                  />
+                  <span className="block text-[11px] text-neutral-500 font-mono tabular-nums">
+                    Hiện tại: {formatSldhNumber(nvCurrent)} · KH Năm: {formatSldhNumber(nvPlanYear)}
+                  </span>
+                </div>
               </div>
 
               {/* 02. Dư nợ */}
-              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
-                <label className="block font-medium text-neutral-700">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between gap-1.5 bg-white">
+                <label className="block font-medium text-neutral-700 leading-snug">
                   02. Mục tiêu Dư nợ (Triệu đ)
                 </label>
-                <FormattedNumberInput
-                  value={targetDn}
-                  onChange={setTargetDn}
-                  ariaLabel="02. Mục tiêu Dư nợ"
-                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
-                />
-                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
-                  Hiện tại: {formatSldhNumber(dnCurrent)} · KH Năm: {formatSldhNumber(dnPlanYear)}
-                </span>
+                <div className="space-y-1">
+                  <FormattedNumberInput
+                    value={targetDn}
+                    onChange={setTargetDn}
+                    ariaLabel="02. Mục tiêu Dư nợ"
+                    className="w-full h-8 px-3 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
+                  />
+                  <span className="block text-[11px] text-neutral-500 font-mono tabular-nums">
+                    Hiện tại: {formatSldhNumber(dnCurrent)} · KH Năm: {formatSldhNumber(dnPlanYear)}
+                  </span>
+                </div>
               </div>
 
               {/* 03. Tỷ lệ nợ xấu */}
-              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
-                <label className="block font-medium text-neutral-700">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between gap-1.5 bg-white">
+                <label className="block font-medium text-neutral-700 leading-snug">
                   03. Trần Tỷ lệ nợ xấu (%)
                 </label>
-                <FormattedNumberInput
-                  value={targetNxl}
-                  onChange={setTargetNxl}
-                  decimals={2}
-                  ariaLabel="03. Trần Tỷ lệ nợ xấu"
-                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
-                />
-                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
-                  Hiện tại: {formatSldhNumber(nxlCurrent, 2, true)} · KH Năm: ≤ {formatSldhNumber(nxlPlanYear, 2, true)}
-                </span>
+                <div className="space-y-1">
+                  <FormattedNumberInput
+                    value={targetNxl}
+                    onChange={setTargetNxl}
+                    decimals={2}
+                    ariaLabel="03. Trần Tỷ lệ nợ xấu"
+                    className="w-full h-8 px-3 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
+                  />
+                  <span className="block text-[11px] text-neutral-500 font-mono tabular-nums">
+                    Hiện tại: {formatSldhNumber(nxlCurrent, 2, true)} · KH Năm: ≤ {formatSldhNumber(nxlPlanYear, 2, true)}
+                  </span>
+                </div>
               </div>
 
               {/* 04. Thu dịch vụ */}
-              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
-                <label className="block font-medium text-neutral-700">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between gap-1.5 bg-white">
+                <label className="block font-medium text-neutral-700 leading-snug">
                   04. Mục tiêu Thu dịch vụ (Triệu đ)
                 </label>
-                <FormattedNumberInput
-                  value={targetDv}
-                  onChange={setTargetDv}
-                  ariaLabel="04. Mục tiêu Thu dịch vụ"
-                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
-                />
-                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
-                  Hiện tại: {formatSldhNumber(dvCurrent)} · KH Năm: {formatSldhNumber(dvPlanYear)}
-                </span>
+                <div className="space-y-1">
+                  <FormattedNumberInput
+                    value={targetDv}
+                    onChange={setTargetDv}
+                    ariaLabel="04. Mục tiêu Thu dịch vụ"
+                    className="w-full h-8 px-3 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
+                  />
+                  <span className="block text-[11px] text-neutral-500 font-mono tabular-nums">
+                    Hiện tại: {formatSldhNumber(dvCurrent)} · KH Năm: {formatSldhNumber(dvPlanYear)}
+                  </span>
+                </div>
               </div>
 
               {/* 05. Trích lập dự phòng */}
-              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
-                <label className="block font-medium text-neutral-700">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between gap-1.5 bg-white">
+                <label className="block font-medium text-neutral-700 leading-snug">
                   05. Mục tiêu Trích lập dự phòng (Triệu đ)
                 </label>
-                <FormattedNumberInput
-                  value={targetDprr}
-                  onChange={setTargetDprr}
-                  ariaLabel="05. Mục tiêu Trích lập dự phòng"
-                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
-                />
-                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
-                  Hiện tại: {formatSldhNumber(dprrCurrent)} · KH Năm: {formatSldhNumber(dprrPlanYear)}
-                </span>
+                <div className="space-y-1">
+                  <FormattedNumberInput
+                    value={targetDprr}
+                    onChange={setTargetDprr}
+                    ariaLabel="05. Mục tiêu Trích lập dự phòng"
+                    className="w-full h-8 px-3 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
+                  />
+                  <span className="block text-[11px] text-neutral-500 font-mono tabular-nums">
+                    Hiện tại: {formatSldhNumber(dprrCurrent)} · KH Năm: {formatSldhNumber(dprrPlanYear)}
+                  </span>
+                </div>
               </div>
 
               {/* 06. Thu nợ XLRR */}
-              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
-                <label className="block font-medium text-neutral-700">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between gap-1.5 bg-white">
+                <label className="block font-medium text-neutral-700 leading-snug">
                   06. Mục tiêu Thu nợ XLRR (Triệu đ)
                 </label>
-                <FormattedNumberInput
-                  value={targetXlrr}
-                  onChange={setTargetXlrr}
-                  ariaLabel="06. Mục tiêu Thu nợ XLRR"
-                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
-                />
-                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
-                  Hiện tại: {formatSldhNumber(xlrrCurrent)} · KH Năm: {formatSldhNumber(xlrrPlanYear)}
-                </span>
+                <div className="space-y-1">
+                  <FormattedNumberInput
+                    value={targetXlrr}
+                    onChange={setTargetXlrr}
+                    ariaLabel="06. Mục tiêu Thu nợ XLRR"
+                    className="w-full h-8 px-3 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
+                  />
+                  <span className="block text-[11px] text-neutral-500 font-mono tabular-nums">
+                    Hiện tại: {formatSldhNumber(xlrrCurrent)} · KH Năm: {formatSldhNumber(xlrrPlanYear)}
+                  </span>
+                </div>
               </div>
 
               {/* 07. CLTC sau TLDP */}
-              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
-                <label className="block font-medium text-neutral-700">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between gap-1.5 bg-white">
+                <label className="block font-medium text-neutral-700 leading-snug">
                   07. Mục tiêu Tài chính sau TLDP (Triệu đ)
                 </label>
-                <FormattedNumberInput
-                  value={targetTc}
-                  onChange={setTargetTc}
-                  ariaLabel="07. Mục tiêu Tài chính sau TLDP"
-                  className="w-full px-3 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
-                />
-                <span className="text-[11px] text-neutral-500 font-mono tabular-nums">
-                  Hiện tại: {formatSldhNumber(tcCurrent)} · KH Năm: {formatSldhNumber(tcPlanYear)}
-                </span>
+                <div className="space-y-1">
+                  <FormattedNumberInput
+                    value={targetTc}
+                    onChange={setTargetTc}
+                    ariaLabel="07. Mục tiêu Tài chính sau TLDP"
+                    className="w-full h-8 px-3 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
+                  />
+                  <span className="block text-[11px] text-neutral-500 font-mono tabular-nums">
+                    Hiện tại: {formatSldhNumber(tcCurrent)} · KH Năm: {formatSldhNumber(tcPlanYear)}
+                  </span>
+                </div>
               </div>
 
               {/* 08. Số liệu khách hàng */}
-              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between space-y-1 bg-white">
-                <label className="block font-medium text-neutral-700">
+              <div className="p-2.5 border border-neutral-200/70 rounded-lg flex flex-col justify-between gap-1.5 bg-white">
+                <label className="block font-medium text-neutral-700 leading-snug">
                   08. Mục tiêu Khách hàng (TG / TV)
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  <div>
+                  <div className="space-y-1">
                     <FormattedNumberInput
                       value={targetKhtg}
                       onChange={setTargetKhtg}
                       ariaLabel="Mục tiêu KH tiền gửi"
-                      className="w-full px-2.5 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
+                      className="w-full h-8 px-2.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                     />
-                    <span className="block text-[10px] text-neutral-500 font-mono tabular-nums mt-0.5">
+                    <span className="block text-[11px] text-neutral-500 font-mono tabular-nums truncate">
                       TG: {formatSldhNumber(khtgCurrent)}/{formatSldhNumber(khtgPlanYear)}
                     </span>
                   </div>
-                  <div>
+                  <div className="space-y-1">
                     <FormattedNumberInput
                       value={targetKhtv}
                       onChange={setTargetKhtv}
                       ariaLabel="Mục tiêu KH tiền vay"
-                      className="w-full px-2.5 py-1.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
+                      className="w-full h-8 px-2.5 font-mono font-semibold text-neutral-900 tabular-nums bg-[#F8F9FA] border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg"
                     />
-                    <span className="block text-[10px] text-neutral-500 font-mono tabular-nums mt-0.5">
+                    <span className="block text-[11px] text-neutral-500 font-mono tabular-nums truncate">
                       TV: {formatSldhNumber(khtvCurrent)}/{formatSldhNumber(khtvPlanYear)}
                     </span>
                   </div>
@@ -1831,23 +1845,24 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
               </div>
             )}
 
-            {/* Row 1: Title, Indicator Group, Department, Deadline */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-              <div className="md:col-span-5">
-                <label className="block font-medium text-neutral-700 mb-1.5">
-                  Tiêu đề định hướng điều hành
-                </label>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Nhập tiêu đề chỉ đạo hoặc bấm AI phân tích và đề xuất..."
-                  className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg"
-                  required
-                />
-              </div>
+            {/* Row 1: Full-width Directive Title */}
+            <div>
+              <label className="block font-medium text-neutral-700 mb-1.5">
+                Tiêu đề định hướng điều hành
+              </label>
+              <input
+                type="text"
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Nhập tiêu đề chỉ đạo hoặc bấm AI phân tích và đề xuất..."
+                className="w-full h-9 px-3 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg text-neutral-900 transition-colors"
+                required
+              />
+            </div>
 
-              <div className="md:col-span-2">
+            {/* Row 2: Three equal metadata columns aligned with textareas below */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+              <div>
                 <label className="block font-medium text-neutral-700 mb-1.5">
                   Nhóm chỉ tiêu liên quan
                 </label>
@@ -1855,18 +1870,18 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   type="text"
                   value={newCodeRef}
                   onChange={(e) => setNewCodeRef(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg font-mono"
+                  className="w-full h-9 px-3 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg font-mono text-neutral-900 transition-colors"
                 />
               </div>
 
-              <div className="md:col-span-3">
+              <div>
                 <label className="block font-medium text-neutral-700 mb-1.5">
                   Bộ phận thực hiện
                 </label>
                 <select
                   value={newAssignedUnit}
                   onChange={(e) => setNewAssignedUnit(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg text-neutral-900 cursor-pointer"
+                  className="w-full h-9 px-3 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg text-neutral-900 cursor-pointer transition-colors"
                 >
                   {DEPARTMENT_OPTIONS.map((dept) => (
                     <option key={dept} value={dept}>
@@ -1876,15 +1891,15 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                 </select>
               </div>
 
-              <div className="md:col-span-2">
+              <div>
                 <label className="block font-medium text-neutral-700 mb-1.5">
-                  Thời hạn thực hiện:
+                  Thời hạn thực hiện
                 </label>
                 <CalendarDateInput value={newDeadline} onChange={setNewDeadline} />
               </div>
             </div>
 
-            {/* Row 2: Three balanced analytical textareas */}
+            {/* Row 3: Three balanced analytical textareas */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block font-medium text-neutral-700 mb-1.5">
@@ -1895,7 +1910,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   value={newDiagnosis}
                   onChange={(e) => setNewDiagnosis(e.target.value)}
                   placeholder="Chẩn đoán thực trạng từ số liệu kỳ báo cáo..."
-                  className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg resize-y leading-relaxed"
+                  className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg resize-y leading-relaxed transition-colors"
                 />
               </div>
               <div>
@@ -1907,7 +1922,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   value={newTarget}
                   onChange={(e) => setNewTarget(e.target.value)}
                   placeholder="Chỉ tiêu định lượng cụ thể cần đạt..."
-                  className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg resize-y leading-relaxed"
+                  className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg resize-y leading-relaxed transition-colors"
                 />
               </div>
               <div>
@@ -1919,7 +1934,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   value={newAction}
                   onChange={(e) => setNewAction(e.target.value)}
                   placeholder="Các giải pháp và hành động điều hành trọng tâm..."
-                  className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg resize-y leading-relaxed"
+                  className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg resize-y leading-relaxed transition-colors"
                 />
               </div>
             </div>
@@ -1991,23 +2006,25 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-                    <div className="md:col-span-5">
-                      <label className="block font-medium text-neutral-700 mb-1.5">
-                        Tiêu đề định hướng điều hành
-                      </label>
-                      <input
-                        type="text"
-                        value={editDraft.title}
-                        onChange={(e) =>
-                          setEditDraft({ ...editDraft, title: e.target.value })
-                        }
-                        className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg"
-                        required
-                      />
-                    </div>
+                  {/* Row 1: Full-width Directive Title */}
+                  <div>
+                    <label className="block font-medium text-neutral-700 mb-1.5">
+                      Tiêu đề định hướng điều hành
+                    </label>
+                    <input
+                      type="text"
+                      value={editDraft.title}
+                      onChange={(e) =>
+                        setEditDraft({ ...editDraft, title: e.target.value })
+                      }
+                      className="w-full h-9 px-3 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg text-neutral-900 transition-colors"
+                      required
+                    />
+                  </div>
 
-                    <div className="md:col-span-2">
+                  {/* Row 2: Three equal metadata columns aligned with textareas below */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                    <div>
                       <label className="block font-medium text-neutral-700 mb-1.5">
                         Nhóm chỉ tiêu liên quan
                       </label>
@@ -2017,11 +2034,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                         onChange={(e) =>
                           setEditDraft({ ...editDraft, codeRef: e.target.value })
                         }
-                        className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg font-mono"
+                        className="w-full h-9 px-3 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg font-mono text-neutral-900 transition-colors"
                       />
                     </div>
 
-                    <div className="md:col-span-3">
+                    <div>
                       <label className="block font-medium text-neutral-700 mb-1.5">
                         Bộ phận thực hiện
                       </label>
@@ -2036,7 +2053,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                         onChange={(e) =>
                           setEditDraft({ ...editDraft, assignedUnit: e.target.value })
                         }
-                        className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg text-neutral-900 cursor-pointer"
+                        className="w-full h-9 px-3 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg text-neutral-900 cursor-pointer transition-colors"
                       >
                         {DEPARTMENT_OPTIONS.map((dept) => (
                           <option key={dept} value={dept}>
@@ -2046,9 +2063,9 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                       </select>
                     </div>
 
-                    <div className="md:col-span-2">
+                    <div>
                       <label className="block font-medium text-neutral-700 mb-1.5">
-                        Thời hạn thực hiện:
+                        Thời hạn thực hiện
                       </label>
                       <CalendarDateInput
                         value={editDraft.deadline}
@@ -2059,6 +2076,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                     </div>
                   </div>
 
+                  {/* Row 3: Three balanced analytical textareas */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label className="block font-medium text-neutral-700 mb-1.5">
@@ -2070,7 +2088,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                         onChange={(e) =>
                           setEditDraft({ ...editDraft, currentDiagnosis: e.target.value })
                         }
-                        className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg resize-y leading-relaxed"
+                        className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg resize-y leading-relaxed transition-colors"
                       />
                     </div>
                     <div>
@@ -2083,7 +2101,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                         onChange={(e) =>
                           setEditDraft({ ...editDraft, quantitativeTarget: e.target.value })
                         }
-                        className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg resize-y leading-relaxed"
+                        className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg resize-y leading-relaxed transition-colors"
                       />
                     </div>
                     <div>
@@ -2096,7 +2114,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                         onChange={(e) =>
                           setEditDraft({ ...editDraft, actionPlan: e.target.value })
                         }
-                        className="w-full px-3 py-2 bg-white border border-neutral-300 rounded-lg resize-y leading-relaxed"
+                        className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-[#A61C3C] focus:outline-none rounded-lg resize-y leading-relaxed transition-colors"
                       />
                     </div>
                   </div>
