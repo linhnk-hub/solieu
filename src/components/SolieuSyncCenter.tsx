@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Square,
   Upload,
+  X,
 } from 'lucide-react';
 import {
   DailySldhSnapshot,
@@ -116,7 +117,8 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   const [scriptUrl, setScriptUrl] = useState<string>(driveSyncConfig.scriptUrl);
   const [apiToken, setApiToken] = useState<string>(driveSyncConfig.apiToken);
   const [showToken, setShowToken] = useState<boolean>(false);
-  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<{ id: number; text: string } | null>(null);
+  const [syncCountdown, setSyncCountdown] = useState<number>(0);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [isUploadingFiles, setIsUploadingFiles] = useState<boolean>(false);
@@ -171,6 +173,27 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [isCalendarOpen]);
+
+  // Auto-dismiss sync notice after 10s with live countdown
+  useEffect(() => {
+    if (!syncNotice) {
+      setSyncCountdown(0);
+      return;
+    }
+    setSyncCountdown(10);
+    let remaining = 10;
+    const intervalId = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        window.clearInterval(intervalId);
+        setSyncNotice(null);
+        setSyncCountdown(0);
+      } else {
+        setSyncCountdown(remaining);
+      }
+    }, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [syncNotice?.id]);
 
   const selectedSnapshot = useMemo(
     () => snapshots.find((s) => s.id === activeSnapshotId) || snapshots[0] || null,
@@ -232,15 +255,19 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     }
   };
 
+  const showSyncMessage = (text: string) => {
+    setSyncNotice({ id: Date.now(), text });
+  };
+
   const handleConfirmDelete = async (e: React.MouseEvent, snap: DailySldhSnapshot) => {
     e.stopPropagation();
     setSyncError(null);
-    setSyncMessage(null);
+    setSyncNotice(null);
     setDeletingId(snap.id);
     try {
       await onDeleteSnapshot(snap.id);
       setConfirmDeleteId(null);
-      setSyncMessage(`Đã xóa dữ liệu file "${snap.fileName}" (${snap.reportDate}) khỏi hệ thống.`);
+      showSyncMessage(`Đã xóa dữ liệu file "${snap.fileName}" (${snap.reportDate}) khỏi hệ thống.`);
     } catch {
       setSyncError(`Không thể xóa dữ liệu file "${snap.fileName}". Vui lòng thử lại.`);
     } finally {
@@ -251,17 +278,17 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
   const handleSaveSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     setSyncError(null);
-    setSyncMessage(null);
+    setSyncNotice(null);
     setIsSavingConfig(true);
     try {
       const nextConfig = buildCurrentFormConfig();
       const result = await onUpdateDriveSyncConfig(nextConfig);
       if (result.cloudSaved) {
-        setSyncMessage(
+        showSyncMessage(
           `Đã lưu cấu hình đồng bộ (thư mục "${nextConfig.driveFolderPath}", tự đồng bộ hàng ngày lúc ${nextConfig.autoSyncTime}).`
         );
       } else {
-        setSyncMessage(
+        showSyncMessage(
           `Đã lưu cấu hình trên trình duyệt (lúc ${nextConfig.autoSyncTime}). ${result.errorMessage || ''}`
         );
       }
@@ -272,7 +299,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
 
   const handleSyncDriveNow = async () => {
     setSyncError(null);
-    setSyncMessage(null);
+    setSyncNotice(null);
     setIsSyncing(true);
 
     try {
@@ -300,12 +327,12 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
           'Lưu ý: Apps Script hiện tại chỉ trả về 1 file. Để lấy toàn bộ file trong thư mục, hãy cập nhật code Google Apps Script (file google-apps-script/Code.gs).'
         );
       }
-      setSyncMessage(
+      showSyncMessage(
         parts.join(' ') || `Đã kiểm tra thư mục ${nextConfig.driveFolderPath} trên Google Drive.`
       );
     } catch (err: unknown) {
       if (err instanceof Error && err.name === 'AbortError') {
-        setSyncMessage('Đã dừng đồng bộ dữ liệu từ Google Drive.');
+        showSyncMessage('Đã dừng đồng bộ dữ liệu từ Google Drive.');
         return;
       }
       const msg =
@@ -325,7 +352,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
     e.target.value = '';
 
     setSyncError(null);
-    setSyncMessage(null);
+    setSyncNotice(null);
     setIsUploadingFiles(true);
     try {
       const res = await onImportLocalFiles(files);
@@ -341,7 +368,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
       if (res.skippedFiles.length > 0) {
         parts.push(`Bỏ qua ${res.skippedFiles.length} file lỗi (${res.skippedFiles.join(', ')}).`);
       }
-      setSyncMessage(parts.join(' ') || 'Đã kiểm tra danh sách file đã chọn.');
+      showSyncMessage(parts.join(' ') || 'Đã kiểm tra danh sách file đã chọn.');
     } catch (err: unknown) {
       setSyncError(
         err instanceof Error ? err.message : 'Không thể đọc file Excel đã chọn. Vui lòng thử lại.'
@@ -393,10 +420,26 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
           </h2>
         </div>
 
-        {syncMessage && (
-          <div className="p-4 bg-[#0E7C47]/10 border border-[#0E7C47]/30 rounded-lg flex items-center gap-3 text-xs text-[#0E7C47] font-medium">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{syncMessage}</span>
+        {syncNotice && (
+          <div className="p-4 bg-[#0E7C47]/10 border border-[#0E7C47]/30 rounded-lg flex flex-wrap items-center justify-between gap-3 text-xs text-[#0E7C47] font-medium">
+            <div className="flex items-center gap-3 min-w-0">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{syncNotice.text}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="px-2 py-0.5 rounded bg-[#0E7C47]/15 font-mono text-[11px] font-semibold tabular-nums">
+                Tự tắt sau {syncCountdown}s
+              </span>
+              <button
+                type="button"
+                onClick={() => setSyncNotice(null)}
+                className="p-1 rounded hover:bg-[#0E7C47]/15 transition-colors cursor-pointer"
+                aria-label="Đóng thông báo"
+                title="Đóng thông báo"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -791,7 +834,7 @@ export const SolieuSyncCenter: React.FC<SolieuSyncCenterProps> = ({
                           onCancelDriveSync();
                           setIsSyncing(false);
                           setSyncError(null);
-                          setSyncMessage('Đã dừng đồng bộ dữ liệu từ Google Drive.');
+                          showSyncMessage('Đã dừng đồng bộ dữ liệu từ Google Drive.');
                         }}
                         className="px-4 py-2 text-xs font-semibold text-white bg-[#DC2626] hover:bg-[#B91C1C] rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
