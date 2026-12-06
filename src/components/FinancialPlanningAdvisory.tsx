@@ -281,7 +281,6 @@ interface FinancialPlanningAdvisoryProps {
   directives?: KhanhSonDirective[];
   onAddDirective?: (directive: KhanhSonDirective) => void;
   onAddDirectivesBatch?: (directives: KhanhSonDirective[]) => void;
-  onUpdateDirectiveStatus?: (id: string, status: KhanhSonDirective['status']) => void;
   onUpdateDirective?: (directive: KhanhSonDirective) => void;
   onDeleteDirective?: (id: string) => void;
 }
@@ -307,7 +306,6 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
   directives: externalDirectives,
   onAddDirective,
   onAddDirectivesBatch,
-  onUpdateDirectiveStatus,
   onUpdateDirective,
   onDeleteDirective,
 }) => {
@@ -483,6 +481,289 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
     const totalDays = Math.round((qEnd.getTime() - qStart.getTime()) / 86400000) + 1;
     return Number(((elapsedDays / totalDays) * 100).toFixed(2));
   }, [snapshot.reportDate]);
+
+  const evaluateDirectiveStatus = (item: {
+    codeRef?: string;
+    pillar?: string;
+    title?: string;
+  }): { status: KhanhSonDirective['status']; basisLabel: string } => {
+    const text = `${item.codeRef || ''} ${item.pillar || ''} ${item.title || ''}`.toLowerCase();
+    const calcPct = (row?: { ngayHomNay: number; khNamNay: number; soKeHoachNamPct: number }) => {
+      if (!row) return 0;
+      if (row.khNamNay > 0) return Number(((row.ngayHomNay / row.khNamNay) * 100).toFixed(2));
+      return row.soKeHoachNamPct ?? 0;
+    };
+
+    const rNv = getRow(1);
+    const rDn = getRow(3);
+    const rNxl = getRow(7);
+    const rNn2 = getRow(8);
+    const rXlrr = getRow(9);
+    const rDprr = getRow(10);
+    const rDv = getRow(11);
+    const rTc = getRow(12);
+    const rKhtg = getRow(14);
+    const rKhtv = getRow(17);
+
+    const nvPct = calcPct(rNv);
+    const dnPct = calcPct(rDn);
+    const dvPct = calcPct(rDv);
+    const tcPct = calcPct(rTc);
+    const xlrrPct = calcPct(rXlrr);
+    const khtgPct = calcPct(rKhtg);
+    const khtvPct = calcPct(rKhtv);
+
+    // 1. ĐCVNB VNĐ
+    if (/đcvnb|dcvnb|điều chuyển vốn|93100|93102|000008/.test(text)) {
+      if (dcvnbDiff < 0 || dcvnbViolationDays > 0) {
+        return {
+          status: 'Cần đôn đốc',
+          basisLabel: `ĐCVNB ${formatSldhNumber(dcvnbDiff)} trđ${dcvnbViolationDays > 0 ? ` (${dcvnbViolationDays} ngày vi phạm)` : ''}`,
+        };
+      }
+      if (casaPct >= 25) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `ĐCVNB +${formatSldhNumber(dcvnbDiff)} trđ · CASA ${formatSldhNumber(casaPct, 2, true)}`,
+        };
+      }
+      return {
+        status: 'Đang triển khai',
+        basisLabel: `ĐCVNB +${formatSldhNumber(dcvnbDiff)} trđ · CASA ${formatSldhNumber(casaPct, 2, true)}`,
+      };
+    }
+
+    // 2. CASA / Tiền gửi không kỳ hạn / Trực tuyến
+    if (/casa|không kỳ hạn|trực tuyến|11100|11000|19100/.test(text)) {
+      if (casaPct >= 25) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `Tỷ lệ CASA đạt ${formatSldhNumber(casaPct, 2, true)}`,
+        };
+      }
+      if (casaPct >= 18) {
+        return {
+          status: 'Đang triển khai',
+          basisLabel: `Tỷ lệ CASA đạt ${formatSldhNumber(casaPct, 2, true)}`,
+        };
+      }
+      return {
+        status: 'Cần đôn đốc',
+        basisLabel: `Tỷ lệ CASA thấp (${formatSldhNumber(casaPct, 2, true)})`,
+      };
+    }
+
+    // 3. Dư nợ BĐS KHCN
+    if (/bđs|bất động sản|353339|353338|000006/.test(text)) {
+      if (bdsOverQuarter > 0) {
+        return {
+          status: 'Cần đôn đốc',
+          basisLabel: `BĐS KHCN vượt KH Quý +${formatSldhNumber(bdsOverQuarter)} trđ`,
+        };
+      }
+      return {
+        status: 'Đạt tiến độ',
+        basisLabel: `BĐS KHCN trong hạn mức KH Quý (${formatSldhNumber(bdsKhcnBal)} trđ)`,
+      };
+    }
+
+    // 4. Chất lượng tín dụng / Nợ xấu / Nợ nhóm 2 / Nợ phát sinh
+    if (/nợ xấu|nhóm 2|chất lượng|nợ phát sinh|npl|50000|36000/.test(text)) {
+      const g2Cur = rNn2?.ngayHomNay ?? 0;
+      const g2Plan = rNn2?.khNamNay ?? 0;
+      if (totalNoPhatSinh > 0 || nxlCurrent > nxlPlanYear) {
+        return {
+          status: 'Cần đôn đốc',
+          basisLabel: `Nợ xấu ${formatSldhNumber(nxlCurrent, 2, true)} / trần ${formatSldhNumber(nxlPlanYear, 2, true)}${totalNoPhatSinh > 0 ? ` · PS ${formatSldhNumber(totalNoPhatSinh)} trđ` : ''}`,
+        };
+      }
+      if (nxlCurrent <= nxlPlanYear * 0.8 && (g2Plan <= 0 || g2Cur <= g2Plan)) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `Nợ xấu ${formatSldhNumber(nxlCurrent, 2, true)} ≤ trần ${formatSldhNumber(nxlPlanYear, 2, true)}`,
+        };
+      }
+      return {
+        status: 'Đang triển khai',
+        basisLabel: `Nợ xấu ${formatSldhNumber(nxlCurrent, 2, true)} · Nhóm 2 ${formatSldhNumber(g2Cur, 2, true)}`,
+      };
+    }
+
+    // 5. Thu nợ XLRR & Trích lập DPRR
+    if (/xlrr|xử lý rủi ro|dprr|dự phòng|60000|82001/.test(text)) {
+      if (/dprr|dự phòng/.test(text) && !/xlrr|xử lý rủi ro/.test(text)) {
+        if (dprrPlanYear > 0 && dprrCurrent > dprrPlanYear) {
+          return {
+            status: 'Cần đôn đốc',
+            basisLabel: `DPRR vượt KH (${formatSldhNumber(dprrCurrent)} / ${formatSldhNumber(dprrPlanYear)} trđ)`,
+          };
+        }
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `DPRR trong kiểm soát (${formatSldhNumber(dprrCurrent)} / ${formatSldhNumber(dprrPlanYear)} trđ)`,
+        };
+      }
+      if (xlrrPct >= 100 || xlrrPct >= expectedYearProgressPct) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `Thu nợ XLRR đạt ${formatSldhNumber(xlrrPct, 2, true)} KH năm`,
+        };
+      }
+      if (xlrrPct >= expectedYearProgressPct - 10) {
+        return {
+          status: 'Đang triển khai',
+          basisLabel: `Thu nợ XLRR đạt ${formatSldhNumber(xlrrPct, 2, true)} / ${formatSldhNumber(expectedYearProgressPct, 2, true)}`,
+        };
+      }
+      return {
+        status: 'Cần đôn đốc',
+        basisLabel: `Thu nợ XLRR chậm (${formatSldhNumber(xlrrPct, 2, true)} KH năm)`,
+      };
+    }
+
+    // 6. Hiệu quả tài chính / CLTC sau TLDP / Thu lãi
+    if (/tài chính|cltc|thu chi|thu lãi|83004|80000/.test(text)) {
+      if (tcPct >= 100 || tcPct >= expectedYearProgressPct) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `CLTC đạt ${formatSldhNumber(tcPct, 2, true)} KH năm`,
+        };
+      }
+      if (tcPct >= expectedYearProgressPct - 8) {
+        return {
+          status: 'Đang triển khai',
+          basisLabel: `CLTC đạt ${formatSldhNumber(tcPct, 2, true)} / ${formatSldhNumber(expectedYearProgressPct, 2, true)}`,
+        };
+      }
+      return {
+        status: 'Cần đôn đốc',
+        basisLabel: `CLTC chậm tiến độ (${formatSldhNumber(tcPct, 2, true)} / ${formatSldhNumber(expectedYearProgressPct, 2, true)})`,
+      };
+    }
+
+    // 7. Dư nợ / Tín dụng / Giải ngân / Pháp nhân
+    if (/dư nợ|tín dụng|giải ngân|pháp nhân|20000|31000/.test(text)) {
+      if (dnPct >= 100 || dnPct >= expectedYearProgressPct) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `Dư nợ đạt ${formatSldhNumber(dnPct, 2, true)} KH năm`,
+        };
+      }
+      if (dnPct >= expectedYearProgressPct - 8) {
+        return {
+          status: 'Đang triển khai',
+          basisLabel: `Dư nợ đạt ${formatSldhNumber(dnPct, 2, true)} / ${formatSldhNumber(expectedYearProgressPct, 2, true)}`,
+        };
+      }
+      return {
+        status: 'Cần đôn đốc',
+        basisLabel: `Dư nợ chậm tiến độ (${formatSldhNumber(dnPct, 2, true)} / ${formatSldhNumber(expectedYearProgressPct, 2, true)})`,
+      };
+    }
+
+    // 8. Nguồn vốn / Huy động / VHĐ TCKT
+    if (/nguồn vốn|huy động|vhđ|tckt|10100|12000/.test(text)) {
+      if (nvPct >= 100 || nvPct >= expectedYearProgressPct) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `Nguồn vốn đạt ${formatSldhNumber(nvPct, 2, true)} KH năm`,
+        };
+      }
+      if (nvPct >= expectedYearProgressPct - 8) {
+        return {
+          status: 'Đang triển khai',
+          basisLabel: `Nguồn vốn đạt ${formatSldhNumber(nvPct, 2, true)} / ${formatSldhNumber(expectedYearProgressPct, 2, true)}`,
+        };
+      }
+      return {
+        status: 'Cần đôn đốc',
+        basisLabel: `Nguồn vốn chậm tiến độ (${formatSldhNumber(nvPct, 2, true)} / ${formatSldhNumber(expectedYearProgressPct, 2, true)})`,
+      };
+    }
+
+    // 9. Thu dịch vụ / Ngân hàng số / ABIC
+    if (/dịch vụ|ngân hàng số|abic|thẻ|81000/.test(text)) {
+      if (dvPct >= 100 || dvPct >= expectedYearProgressPct) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `Thu dịch vụ đạt ${formatSldhNumber(dvPct, 2, true)} KH năm`,
+        };
+      }
+      if (dvPct >= expectedYearProgressPct - 8) {
+        return {
+          status: 'Đang triển khai',
+          basisLabel: `Thu dịch vụ đạt ${formatSldhNumber(dvPct, 2, true)} / ${formatSldhNumber(expectedYearProgressPct, 2, true)}`,
+        };
+      }
+      return {
+        status: 'Cần đôn đốc',
+        basisLabel: `Thu dịch vụ chậm (${formatSldhNumber(dvPct, 2, true)} / ${formatSldhNumber(expectedYearProgressPct, 2, true)})`,
+      };
+    }
+
+    // 10. Khách hàng tiền gửi / tiền vay
+    if (/khách hàng|khtg|khtv|tiền gửi|tiền vay|10200|20200/.test(text)) {
+      const avgPct = Number((((khtgPct || 0) + (khtvPct || 0)) / (rKhtg && rKhtv ? 2 : 1)).toFixed(2));
+      if (khtgPct >= expectedYearProgressPct && khtvPct >= expectedYearProgressPct) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `KHTG ${formatSldhNumber(khtgPct, 2, true)} · KHTV ${formatSldhNumber(khtvPct, 2, true)}`,
+        };
+      }
+      if (avgPct >= expectedYearProgressPct - 8) {
+        return {
+          status: 'Đang triển khai',
+          basisLabel: `KHTG ${formatSldhNumber(khtgPct, 2, true)} · KHTV ${formatSldhNumber(khtvPct, 2, true)}`,
+        };
+      }
+      return {
+        status: 'Cần đôn đốc',
+        basisLabel: `Khách hàng đạt TB ${formatSldhNumber(avgPct, 2, true)} KH năm`,
+      };
+    }
+
+    // 11. Năng suất CBTD/CBNV & Tồn quỹ
+    if (/năng suất|tồn quỹ|cbtd|cbnv|nhân sự|định mức|91000|93203/.test(text)) {
+      const tonQuyVnd = getDetailVal('91000', 0);
+      const tonQuyDm = getDetailVal('91001', 0);
+      if (tonQuyDm > 0 && tonQuyVnd > tonQuyDm) {
+        return {
+          status: 'Cần đôn đốc',
+          basisLabel: `Tồn quỹ ${formatSldhNumber(tonQuyVnd)} vượt ĐM ${formatSldhNumber(tonQuyDm)} trđ`,
+        };
+      }
+      if (dnPct >= expectedYearProgressPct && nvPct >= expectedYearProgressPct) {
+        return {
+          status: 'Đạt tiến độ',
+          basisLabel: `Tồn quỹ ${formatSldhNumber(tonQuyVnd)} trđ · Năng suất đạt tiến độ`,
+        };
+      }
+      return {
+        status: 'Đang triển khai',
+        basisLabel: `Tồn quỹ ${formatSldhNumber(tonQuyVnd)} / ĐM ${formatSldhNumber(tonQuyDm)} trđ`,
+      };
+    }
+
+    // 12. Fallback overall core progress check
+    const corePcts = [nvPct, dnPct, dvPct, tcPct];
+    const metCount = corePcts.filter((p) => p >= expectedYearProgressPct).length;
+    if (nxlCurrent > nxlPlanYear || metCount <= 1) {
+      return {
+        status: 'Cần đôn đốc',
+        basisLabel: `Tổng hợp ${metCount}/4 chỉ tiêu chính đạt tiến độ năm`,
+      };
+    }
+    if (metCount >= 3) {
+      return {
+        status: 'Đạt tiến độ',
+        basisLabel: `Tổng hợp ${metCount}/4 chỉ tiêu chính đạt tiến độ năm`,
+      };
+    }
+    return {
+      status: 'Đang triển khai',
+      basisLabel: `Tổng hợp ${metCount}/4 chỉ tiêu chính đạt tiến độ năm`,
+    };
+  };
 
   const nvGap = targetNv - nvCurrent;
   const dnGap = targetDn - dnCurrent;
@@ -1093,20 +1374,27 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
 
     const baseNum = directives.length;
     const nowTs = Date.now();
-    const newItems: KhanhSonDirective[] = chosen.map((d, idx) => ({
-      id: `ks-dir-${nowTs}-${idx}`,
-      code: `ĐH-${String(baseNum + idx + 1).padStart(2, '0')}`,
-      codeRef: d.codeRef.trim() || 'Kinh doanh',
-      pillar: d.pillar.trim() || d.codeRef.trim() || 'Điều hành trọng tâm',
-      title: d.title.trim(),
-      currentDiagnosis: d.currentDiagnosis.trim() || `Số liệu thực tế ngày ${snapshot.reportDate}`,
-      quantitativeTarget: d.quantitativeTarget.trim() || 'Hoàn thành 100% kế hoạch phân giao',
-      actionPlan: d.actionPlan.trim() || `Giao ${d.assignedUnit} chủ trì triển khai thực hiện`,
-      assignedUnit: d.assignedUnit,
-      deadline: d.deadline || formatVnDate(new Date()),
-      priority: idx < 2 ? 'Trọng tâm cấp bách' : 'Ưu tiên cao',
-      status: 'Đang triển khai',
-    }));
+    const newItems: KhanhSonDirective[] = chosen.map((d, idx) => {
+      const evaluated = evaluateDirectiveStatus({
+        codeRef: d.codeRef,
+        pillar: d.pillar,
+        title: d.title,
+      });
+      return {
+        id: `ks-dir-${nowTs}-${idx}`,
+        code: `ĐH-${String(baseNum + idx + 1).padStart(2, '0')}`,
+        codeRef: d.codeRef.trim() || 'Kinh doanh',
+        pillar: d.pillar.trim() || d.codeRef.trim() || 'Điều hành trọng tâm',
+        title: d.title.trim(),
+        currentDiagnosis: d.currentDiagnosis.trim() || `Số liệu thực tế ngày ${snapshot.reportDate}`,
+        quantitativeTarget: d.quantitativeTarget.trim() || 'Hoàn thành 100% kế hoạch phân giao',
+        actionPlan: d.actionPlan.trim() || `Giao ${d.assignedUnit} chủ trì triển khai thực hiện`,
+        assignedUnit: d.assignedUnit,
+        deadline: d.deadline || formatVnDate(new Date()),
+        priority: idx < 2 ? 'Trọng tâm cấp bách' : 'Ưu tiên cao',
+        status: evaluated.status,
+      };
+    });
 
     if (onAddDirectivesBatch) {
       onAddDirectivesBatch(newItems);
@@ -1121,6 +1409,11 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
   const handleAddDirective = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
+    const evaluated = evaluateDirectiveStatus({
+      codeRef: newCodeRef,
+      pillar: newPillar,
+      title: newTitle,
+    });
     const item: KhanhSonDirective = {
       id: `ks-dir-${Date.now()}`,
       code: `ĐH-0${directives.length + 1}`,
@@ -1133,7 +1426,7 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
       assignedUnit: newAssignedUnit,
       deadline: newDeadline || formatVnDate(new Date()),
       priority: 'Trọng tâm cấp bách',
-      status: 'Đang triển khai',
+      status: evaluated.status,
     };
     if (onAddDirective) {
       onAddDirective(item);
@@ -1166,11 +1459,20 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
   const handleSaveEditDirective = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editDraft || !editDraft.title.trim()) return;
+    const evaluated = evaluateDirectiveStatus({
+      codeRef: editDraft.codeRef,
+      pillar: editDraft.pillar,
+      title: editDraft.title,
+    });
+    const nextDraft: KhanhSonDirective = {
+      ...editDraft,
+      status: evaluated.status,
+    };
     if (onUpdateDirective) {
-      onUpdateDirective(editDraft);
+      onUpdateDirective(nextDraft);
     } else {
       setLocalDirectives((prev) =>
-        prev.map((d) => (d.id === editDraft.id ? editDraft : d))
+        prev.map((d) => (d.id === nextDraft.id ? nextDraft : d))
       );
     }
     setEditingDirectiveId(null);
@@ -1723,7 +2025,15 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {aiBatchPreview.items.map((item, idx) => (
+              {aiBatchPreview.items.map((item, idx) => {
+                const autoEval = evaluateDirectiveStatus(item);
+                const statusBadgeClass =
+                  autoEval.status === 'Đạt tiến độ'
+                    ? 'bg-[#0E7C47]/10 text-[#0E7C47] border-[#0E7C47]/30'
+                    : autoEval.status === 'Cần đôn đốc'
+                      ? 'bg-[#DC2626]/10 text-[#DC2626] border-[#DC2626]/30'
+                      : 'bg-amber-50 text-[#B45309] border-amber-200';
+                return (
                 <label
                   key={`${item.codeRef}-${idx}`}
                   className={`p-3.5 rounded-lg border transition-colors cursor-pointer flex items-start gap-3 ${
@@ -1749,17 +2059,25 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                     }
                     className="mt-1 accent-[#0E7C47] cursor-pointer shrink-0"
                   />
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
-                      <span className="font-mono font-semibold text-[#A61C3C]">{item.codeRef}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-medium text-neutral-700">{item.pillar}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        Bộ phận: <strong className="text-neutral-800">{item.assignedUnit}</strong>
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-500">
+                        <span className="font-mono font-semibold text-[#A61C3C]">{item.codeRef}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-medium text-neutral-700">{item.pillar}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          Bộ phận: <strong className="text-neutral-800">{item.assignedUnit}</strong>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono">{item.deadline}</span>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-semibold rounded border whitespace-nowrap ${statusBadgeClass}`}
+                        title={autoEval.basisLabel}
+                      >
+                        {autoEval.status}
                       </span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono">{item.deadline}</span>
                     </div>
                     <div className="font-bold text-neutral-900 leading-snug">{item.title}</div>
                     <p className="text-neutral-600 leading-relaxed">
@@ -1773,7 +2091,8 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                     </p>
                   </div>
                 </label>
-              ))}
+                );
+              })}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-200">
@@ -2197,45 +2516,35 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                   </div>
                 </div>
 
-                <div className="flex flex-col lg:flex-col items-start lg:items-end justify-between gap-3 shrink-0">
-                  <div className="flex flex-col items-start lg:items-end gap-2">
-                    <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg overflow-x-auto max-w-full">
-                      {(
-                        ['Đang triển khai', 'Đạt tiến độ', 'Cần đôn đốc'] as KhanhSonDirective['status'][]
-                      ).map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => {
-                            if (onUpdateDirectiveStatus) {
-                              onUpdateDirectiveStatus(dir.id, st);
-                            } else {
-                              setLocalDirectives((prev) =>
-                                prev.map((d) => (d.id === dir.id ? { ...d, status: st } : d))
-                              );
-                            }
-                          }}
-                          className={`px-2.5 py-1 text-[11px] font-medium rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            dir.status === st
-                              ? st === 'Đạt tiến độ'
-                                ? 'bg-[#0E7C47] text-white'
-                                : st === 'Cần đôn đốc'
-                                  ? 'bg-[#DC2626] text-white'
-                                  : 'bg-white text-neutral-900 shadow-xs'
-                              : 'text-neutral-600 hover:text-neutral-900'
-                          }`}
+                <div className="flex flex-col lg:flex-col items-start lg:items-end justify-between gap-3 shrink-0 lg:min-w-[190px]">
+                  {(() => {
+                    const evaluated = evaluateDirectiveStatus(dir);
+                    const badgeStyle =
+                      evaluated.status === 'Đạt tiến độ'
+                        ? 'bg-[#0E7C47]/10 text-[#0E7C47] border-[#0E7C47]/30'
+                        : evaluated.status === 'Cần đôn đốc'
+                          ? 'bg-[#DC2626]/10 text-[#DC2626] border-[#DC2626]/30'
+                          : 'bg-amber-50 text-[#B45309] border-amber-200';
+                    return (
+                      <div className="flex flex-col items-start lg:items-end gap-1.5">
+                        <span
+                          className={`px-3 py-1.5 text-xs font-semibold rounded-lg border inline-flex items-center gap-1.5 whitespace-nowrap ${badgeStyle}`}
                         >
-                          {st}
-                        </button>
-                      ))}
-                    </div>
-                    {dir.status === 'Đạt tiến độ' && (
-                      <span className="text-[11px] text-[#0E7C47] flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Đúng lộ trình kế hoạch</span>
-                      </span>
-                    )}
-                  </div>
+                          {evaluated.status === 'Đạt tiến độ' ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          ) : evaluated.status === 'Cần đôn đốc' ? (
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          ) : (
+                            <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                          <span>{evaluated.status}</span>
+                        </span>
+                        <span className="text-[11px] font-mono text-neutral-500 lg:text-right leading-snug">
+                          {evaluated.basisLabel}
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {/* Sửa & Xóa actions */}
                   <div className="flex items-center gap-2 lg:mt-auto">

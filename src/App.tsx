@@ -49,7 +49,6 @@ import {
   subscribeSnapshots,
   subscribeWorkspaceSettings,
   updateDirectiveInFirestore,
-  updateDirectiveStatusInFirestore,
   updateSnapshotDetailsInFirestore,
   updateSnapshotTomTatInFirestore,
   WorkspaceSettingsDoc,
@@ -920,18 +919,6 @@ export default function App() {
     }
   };
 
-  const handleUpdateDirectiveStatus = (
-    id: string,
-    status: KhanhSonDirective['status']
-  ) => {
-    setDirectives((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, status } : d))
-    );
-    void updateDirectiveStatusInFirestore(id, status).catch((err) =>
-      setCloudWarning(formatFirestoreWarning(err))
-    );
-  };
-
   const handleUpdateDirective = (updated: KhanhSonDirective) => {
     setDirectives((prev) =>
       prev.map((d) => (d.id === updated.id ? updated : d))
@@ -1392,7 +1379,6 @@ export default function App() {
               directives={directives}
               onAddDirective={handleAddDirective}
               onAddDirectivesBatch={handleAddDirectivesBatch}
-              onUpdateDirectiveStatus={handleUpdateDirectiveStatus}
               onUpdateDirective={handleUpdateDirective}
               onDeleteDirective={handleDeleteDirective}
             />
