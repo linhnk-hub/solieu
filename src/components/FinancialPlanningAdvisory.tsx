@@ -1953,18 +1953,16 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5 w-full sm:w-auto">
             <button
               type="button"
               disabled={isAiAnalyzingBatch}
               onClick={() => void handleRunBatchAiAnalysis()}
-              className="px-3.5 py-2 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 text-xs font-semibold text-white bg-[#0E7C47] hover:bg-[#0B6338] disabled:opacity-60 rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <Sparkles className={`w-3.5 h-3.5 ${isAiAnalyzingBatch ? 'animate-pulse' : ''}`} />
+              <Sparkles className={`w-3.5 h-3.5 shrink-0 ${isAiAnalyzingBatch ? 'animate-pulse' : ''}`} />
               <span>
-                {isAiAnalyzingBatch
-                  ? 'AI đang rà soát toàn bộ số liệu...'
-                  : 'AI phân tích số liệu thực hiện'}
+                {isAiAnalyzingBatch ? 'Đang phân tích...' : 'A.I phân tích'}
               </span>
             </button>
 
@@ -1974,10 +1972,10 @@ export const FinancialPlanningAdvisory: React.FC<FinancialPlanningAdvisoryProps>
                 setAiAddError(null);
                 setShowAdd((prev) => !prev);
               }}
-              className="px-3.5 py-2 text-xs font-medium text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 text-xs font-semibold text-white bg-[#A61C3C] hover:bg-[#8C1531] rounded-lg transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Thêm định hướng chỉ đạo</span>
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>Thêm định hướng</span>
             </button>
           </div>
         </div>
