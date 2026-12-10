@@ -646,12 +646,12 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
             <thead>
               {/* Row 1 of Header */}
               <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-bold text-neutral-700">
-                <th rowSpan={2} className="py-3 px-3 border-r border-neutral-200 min-w-[195px]">
+                <th rowSpan={2} className="py-3 px-3 text-center border-r border-neutral-200 min-w-[195px]">
                   Chỉ tiêu chuyên môn chính
                 </th>
                 <th
                   rowSpan={2}
-                  className="py-3 px-3 text-right border-r border-neutral-200 bg-[#A61C3C]/5 text-[#A61C3C] min-w-[110px]"
+                  className="py-3 px-3 text-center border-r border-neutral-200 bg-[#A61C3C]/5 text-[#A61C3C] min-w-[110px]"
                 >
                   Ngày số liệu
                 </th>
@@ -673,22 +673,22 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                 >
                   So kế hoạch
                 </th>
-                <th rowSpan={2} className="py-3 px-3 text-right border-r border-neutral-200">
+                <th rowSpan={2} className="py-3 px-3 text-center border-r border-neutral-200">
                   KH Quý này
                 </th>
-                <th rowSpan={2} className="py-3 px-3 text-right border-r border-neutral-200">
+                <th rowSpan={2} className="py-3 px-3 text-center border-r border-neutral-200">
                   KH Tháng này
                 </th>
-                <th rowSpan={2} className="py-3 px-3 text-right border-r border-neutral-200">
+                <th rowSpan={2} className="py-3 px-3 text-center border-r border-neutral-200">
                   KH năm này
                 </th>
-                <th rowSpan={2} className="py-3 px-3 text-right border-r border-neutral-200">
+                <th rowSpan={2} className="py-3 px-3 text-center border-r border-neutral-200">
                   TH năm trước
                 </th>
-                <th rowSpan={2} className="py-3 px-3 text-right border-r border-neutral-200">
+                <th rowSpan={2} className="py-3 px-3 text-center border-r border-neutral-200">
                   TH Quý trước
                 </th>
-                <th rowSpan={2} className="py-3 px-3 text-right border-r border-neutral-200">
+                <th rowSpan={2} className="py-3 px-3 text-center border-r border-neutral-200">
                   TH Tháng trước
                 </th>
                 <th rowSpan={2} className="py-3 px-2.5 text-center">
@@ -697,12 +697,12 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
               </tr>
               {/* Row 2 of Header */}
               <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-semibold text-neutral-600">
-                <th className="py-2 px-2.5 text-right border-r border-neutral-200">(+/-)</th>
-                <th className="py-2 px-2.5 text-right border-r border-neutral-200">%</th>
-                <th className="py-2 px-2.5 text-right border-r border-neutral-200">(+/-)</th>
-                <th className="py-2 px-2.5 text-right border-r border-neutral-200">%</th>
-                <th className="py-2 px-2.5 text-right border-r border-neutral-200">Quý</th>
-                <th className="py-2 px-2.5 text-right border-r border-neutral-200">Năm</th>
+                <th className="py-2 px-2.5 text-center border-r border-neutral-200">(+/-)</th>
+                <th className="py-2 px-2.5 text-center border-r border-neutral-200">%</th>
+                <th className="py-2 px-2.5 text-center border-r border-neutral-200">(+/-)</th>
+                <th className="py-2 px-2.5 text-center border-r border-neutral-200">%</th>
+                <th className="py-2 px-2.5 text-center border-r border-neutral-200">Quý</th>
+                <th className="py-2 px-2.5 text-center border-r border-neutral-200">Năm</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200 text-xs">
