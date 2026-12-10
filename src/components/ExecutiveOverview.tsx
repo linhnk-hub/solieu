@@ -948,17 +948,17 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-[#F8F9FA] text-[11px] font-semibold text-neutral-600">
-                    <th className="py-3 px-4 border-r border-neutral-200 min-w-[185px]">
+                    <th className="py-3 px-4 text-center border-r border-neutral-200 min-w-[185px]">
                       Chỉ tiêu chuyên môn chính
                     </th>
-                    <th className="py-3 px-3 text-right border-r border-neutral-200">
+                    <th className="py-3 px-3 text-center border-r border-neutral-200">
                       Đầu năm
                       <div className="text-[10px] font-mono font-normal text-neutral-400">
                         (31/12)
                       </div>
                     </th>
                     <th
-                      className={`py-3 px-3 text-right border-r border-neutral-200 ${
+                      className={`py-3 px-3 text-center border-r border-neutral-200 ${
                         snapshot.reportDate.includes('/07/')
                           ? 'bg-[#A61C3C]/10 text-[#A61C3C]'
                           : ''
@@ -970,7 +970,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                       </div>
                     </th>
                     <th
-                      className={`py-3 px-3 text-right border-r border-neutral-200 ${
+                      className={`py-3 px-3 text-center border-r border-neutral-200 ${
                         snapshot.reportDate.includes('/08/')
                           ? 'bg-[#A61C3C]/10 text-[#A61C3C]'
                           : ''
@@ -982,7 +982,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                       </div>
                     </th>
                     <th
-                      className={`py-3 px-3 text-right border-r border-neutral-200 ${
+                      className={`py-3 px-3 text-center border-r border-neutral-200 ${
                         snapshot.reportDate.includes('/09/')
                           ? 'bg-[#A61C3C]/10 text-[#A61C3C]'
                           : ''
@@ -994,7 +994,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                       </div>
                     </th>
                     <th
-                      className={`py-3 px-3 text-right border-r border-neutral-200 ${
+                      className={`py-3 px-3 text-center border-r border-neutral-200 ${
                         snapshot.reportDate.includes('/10/')
                           ? 'bg-[#A61C3C]/10 text-[#A61C3C]'
                           : ''
@@ -1006,7 +1006,7 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                       </div>
                     </th>
                     <th
-                      className={`py-3 px-3 text-right border-r border-neutral-200 ${
+                      className={`py-3 px-3 text-center border-r border-neutral-200 ${
                         snapshot.reportDate.includes('/11/')
                           ? 'bg-[#A61C3C]/10 text-[#A61C3C]'
                           : ''
@@ -1017,10 +1017,10 @@ export const ExecutiveOverview: React.FC<ExecutiveOverviewProps> = ({
                         (30/11/2026)
                       </div>
                     </th>
-                    <th className="py-3 px-3 text-right border-r border-neutral-200">
+                    <th className="py-3 px-3 text-center border-r border-neutral-200">
                       KH Năm 2026
                     </th>
-                    <th className="py-3 px-3 text-right">Tiến độ Năm</th>
+                    <th className="py-3 px-3 text-center">Tiến độ Năm</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-200 text-xs">

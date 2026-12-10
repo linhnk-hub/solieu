@@ -1789,15 +1789,15 @@ export const buildStyledSldhPdfDocDefinition = (
 
     const monthBody: TableCell[][] = [
       [
-        { text: 'Chỉ tiêu chuyên môn chính', ...hdrStyle('left') },
-        { text: 'Đầu năm\n(31/12)', ...hdrStyle('right') },
-        { text: 'Cuối T7\n(31/07/2026)', ...hdrStyle('right', snapshot.reportDate.includes('/07/')) },
-        { text: 'Cuối T8\n(31/08/2026)', ...hdrStyle('right', snapshot.reportDate.includes('/08/')) },
-        { text: 'Cuối T9 (Q3)\n(30/09/2026)', ...hdrStyle('right', snapshot.reportDate.includes('/09/')) },
-        { text: 'Cuối T10\n(31/10/2026)', ...hdrStyle('right', snapshot.reportDate.includes('/10/')) },
-        { text: 'Cuối T11\n(30/11/2026)', ...hdrStyle('right', snapshot.reportDate.includes('/11/')) },
-        { text: 'KH Năm\n2026', ...hdrStyle('right') },
-        { text: 'Tiến độ\nNăm', ...hdrStyle('right') },
+        { text: 'Chỉ tiêu chuyên môn chính', ...hdrStyle('center') },
+        { text: 'Đầu năm\n(31/12)', ...hdrStyle('center') },
+        { text: 'Cuối T7\n(31/07/2026)', ...hdrStyle('center', snapshot.reportDate.includes('/07/')) },
+        { text: 'Cuối T8\n(31/08/2026)', ...hdrStyle('center', snapshot.reportDate.includes('/08/')) },
+        { text: 'Cuối T9 (Q3)\n(30/09/2026)', ...hdrStyle('center', snapshot.reportDate.includes('/09/')) },
+        { text: 'Cuối T10\n(31/10/2026)', ...hdrStyle('center', snapshot.reportDate.includes('/10/')) },
+        { text: 'Cuối T11\n(30/11/2026)', ...hdrStyle('center', snapshot.reportDate.includes('/11/')) },
+        { text: 'KH Năm\n2026', ...hdrStyle('center') },
+        { text: 'Tiến độ\nNăm', ...hdrStyle('center') },
       ],
     ];
 
