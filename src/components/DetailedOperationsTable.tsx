@@ -302,7 +302,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                     TT
                   </th>
                   <th
-                    className={`py-3 px-3 bg-[#F8F9FA] border-b border-r border-neutral-200 ${
+                    className={`py-3 px-3 text-center bg-[#F8F9FA] border-b border-r border-neutral-200 ${
                       showPeriodicColumns
                         ? 'min-w-[260px] sm:min-w-[300px]'
                         : 'w-[65%] sm:min-w-[290px] sm:w-auto'
@@ -311,7 +311,7 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                     Chỉ tiêu
                   </th>
                   <th
-                    className={`py-3 px-2.5 sm:px-4 text-right border-b border-r border-neutral-200 bg-[#F5E6EA] text-[#A61C3C] whitespace-nowrap ${
+                    className={`py-3 px-2.5 sm:px-4 text-center border-b border-r border-neutral-200 bg-[#F5E6EA] text-[#A61C3C] whitespace-nowrap ${
                       showPeriodicColumns
                         ? 'min-w-[135px] sm:w-40'
                         : 'w-[35%] sm:w-40'

@@ -1856,9 +1856,9 @@ export const buildStyledSldhPdfDocDefinition = (
     [
       { text: 'Code', ...hdrStyle('center') },
       { text: 'TT', ...hdrStyle('center') },
-      { text: 'Chỉ tiêu', ...hdrStyle('left') },
-      { text: 'Số liệu thực hiện', ...hdrStyle('right', true) },
-      { text: `Toàn Tỉnh (${snapshot.reportDate.slice(0, 5)})`, ...hdrStyle('right') },
+      { text: 'Chỉ tiêu', ...hdrStyle('center') },
+      { text: 'Số liệu thực hiện', ...hdrStyle('center', true) },
+      { text: `Toàn Tỉnh (${snapshot.reportDate.slice(0, 5)})`, ...hdrStyle('center') },
       { text: 'Ngày số liệu', ...hdrStyle('center') },
     ],
   ];
