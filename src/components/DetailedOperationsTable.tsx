@@ -328,37 +328,37 @@ export const DetailedOperationsTable: React.FC<DetailedOperationsTableProps> = (
                   </th>
                   {showPeriodicColumns && (
                     <>
-                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                      <th className="py-2.5 px-3 text-center bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
                         <div>Cuối T7</div>
                         <div className="text-[10px] font-mono font-normal text-neutral-500">
                           (31/07)
                         </div>
                       </th>
-                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                      <th className="py-2.5 px-3 text-center bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
                         <div>Cuối T8</div>
                         <div className="text-[10px] font-mono font-normal text-neutral-500">
                           (31/08)
                         </div>
                       </th>
-                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                      <th className="py-2.5 px-3 text-center bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
                         <div>Cuối T9</div>
                         <div className="text-[10px] font-mono font-normal text-neutral-500">
                           (30/09)
                         </div>
                       </th>
-                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                      <th className="py-2.5 px-3 text-center bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
                         <div>Cuối T10</div>
                         <div className="text-[10px] font-mono font-normal text-neutral-500">
                           (31/10)
                         </div>
                       </th>
-                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
+                      <th className="py-2.5 px-3 text-center bg-[#F8F9FA] border-b border-r border-neutral-200 min-w-[112px] whitespace-nowrap">
                         <div>Cuối T11</div>
                         <div className="text-[10px] font-mono font-normal text-neutral-500">
                           (30/11)
                         </div>
                       </th>
-                      <th className="py-2.5 px-3 text-right bg-[#F8F9FA] border-b border-r border-neutral-200 text-neutral-600 min-w-[120px] whitespace-nowrap">
+                      <th className="py-2.5 px-3 text-center bg-[#F8F9FA] border-b border-r border-neutral-200 text-neutral-600 min-w-[120px] whitespace-nowrap">
                         <div>Toàn Tỉnh</div>
                         <div className="text-[10px] font-mono font-normal text-neutral-500">
                           ({snapshot.reportDate.slice(0, 5)})
