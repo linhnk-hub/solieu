@@ -1177,7 +1177,7 @@ export default function App() {
                     <FileSpreadsheet className="w-4 h-4 text-[#0E7C47] shrink-0 mt-0.5" />
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-neutral-900">
-                        Xuất file Excel (.xlsx)
+                        Xuất file Excel
                       </div>
                       <div className="text-[11px] font-mono text-neutral-500 truncate">
                         {exportBaseName}.xlsx
@@ -1196,7 +1196,7 @@ export default function App() {
                     <FileText className="w-4 h-4 text-[#A61C3C] shrink-0 mt-0.5" />
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-neutral-900">
-                        Xuất báo cáo PDF (.pdf)
+                        Xuất báo cáo PDF
                       </div>
                       <div className="text-[11px] font-mono text-neutral-500 truncate">
                         {exportBaseName}.pdf
@@ -1245,7 +1245,7 @@ export default function App() {
                     <FileSpreadsheet className="w-4 h-4 text-[#0E7C47] shrink-0 mt-0.5" />
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-neutral-900">
-                        Xuất file Excel (.xlsx)
+                        Xuất file Excel
                       </div>
                       <div className="text-[11px] font-mono text-neutral-500 truncate">
                         {exportBaseName}.xlsx
@@ -1264,7 +1264,7 @@ export default function App() {
                     <FileText className="w-4 h-4 text-[#A61C3C] shrink-0 mt-0.5" />
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-neutral-900">
-                        Xuất báo cáo PDF (.pdf)
+                        Xuất báo cáo PDF
                       </div>
                       <div className="text-[11px] font-mono text-neutral-500 truncate">
                         {exportBaseName}.pdf
